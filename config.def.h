@@ -35,6 +35,9 @@ static const Rule rules[] = {
 	{ "spterm",           NULL,       0,            1,           -1,      1,     0 },
 	{ "Gimp",             NULL,       1 << 8,       0,           -1,      0,     0 },
 	{ NULL, "Event Tester",           0,            0,           -1,      0,     1 },
+	/* Last so a matching title rule cannot make pinentry tiled. */
+	{ "pinentry-gtk",     NULL,       0,            1,           -1,      0,     1 },
+	{ "Pinentry-gtk",     NULL,       0,            1,           -1,      0,     1 },
     /* default/example rule: can be changed but cannot be eliminated; at least one rule must exist */
 };
 

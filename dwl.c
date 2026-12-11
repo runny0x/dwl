@@ -2395,6 +2395,15 @@ mapnotify(struct wl_listener *listener, void *data)
 	} else {
 		applyrules(c, 1);
 	}
+	/* GTK pinentry uses different identifiers on Wayland and Xwayland.
+	 * Place it in the usable area without changing other floating windows. */
+	if (c->mon && c->isfloating && (!strcmp(client_get_appid(c), "pinentry-gtk")
+			|| !strcmp(client_get_appid(c), "Pinentry-gtk"))) {
+		struct wlr_box geo = c->geom;
+		geo.x = c->mon->w.x + (c->mon->w.width - geo.width) / 2;
+		geo.y = c->mon->w.y + (c->mon->w.height - geo.height) / 2;
+		resize(c, geo, 0);
+	}
 	drawbars();
 
 unset_fullscreen:
