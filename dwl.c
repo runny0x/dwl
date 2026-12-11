@@ -1205,11 +1205,12 @@ closemon(Monitor *m)
 	}
 
 	wl_list_for_each(c, &clients, link) {
+		if (c->mon != m)
+			continue;
 		if (c->isfloating && c->geom.x > m->m.width)
 			resize(c, (struct wlr_box){.x = c->geom.x - m->w.width, .y = c->geom.y,
 					.width = c->geom.width, .height = c->geom.height}, 0);
-		if (c->mon == m)
-			setmon(c, selmon, c->tags);
+		setmon(c, selmon, c->tags);
 	}
 	focusclient(focustop(selmon), 1);
 	drawbars();
@@ -2514,6 +2515,8 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 
 	/* If we are currently grabbing the mouse, handle and return */
 	if (cursor_mode == CurMove) {
+		if (!selmon)
+			return;
 		/* Move the grabbed client to the new position. */
 		nx = (int)round(cursor->x) - grabcx;
 		ny = (int)round(cursor->y) - grabcy;
