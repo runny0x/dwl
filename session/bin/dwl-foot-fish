@@ -1,6 +1,6 @@
 #!/bin/sh
 # Loaded after all ordinary fish configuration. Arguments are passed unchanged.
-exec /usr/bin/fish -C '
+exec fish -C '
 if status is-interactive
     function __dwl_foot_osc133_start --on-event fish_preexec
         printf "\e]133;C\e\\"

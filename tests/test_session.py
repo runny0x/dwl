@@ -66,6 +66,25 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text(), '🐈\n')
 
+    def test_bemoji_backend_override_supports_spaces(self):
+        self.env.update(WAYLAND_DISPLAY='wayland-test', DWL_BEMOJI_BACKEND=str(self.tools / 'emoji backend'))
+        self.tool('emoji backend', 'printf "%s\\n" "$BEMOJI_PICKER_CMD" "$@" > "$LOG"')
+        result = self.run_script('bemoji', '--example', 'two words')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), ['wmenu', '--example', 'two words'])
+
+    def test_music_directory_override(self):
+        music = self.home / 'my music'
+        music.mkdir()
+        song = music / 'song.flac'
+        song.touch()
+        self.env['DWL_MUSIC_DIR'] = str(music)
+        self.tool('wmenu', 'cat')
+        self.tool('cmus-remote', 'printf "%s\\n" "$@" > "$LOG"')
+        result = self.run_script('wdmenu-music')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), ['-q', str(song)])
+
     def test_native_menus_keep_selection_and_cancel_behavior(self):
         notes = self.home / 'documents/notes'
         notes.mkdir(parents=True)

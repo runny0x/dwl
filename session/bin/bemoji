@@ -2,4 +2,4 @@
 # Keep the installed bemoji database, history and options; use Wayland picker.
 [ -n "${WAYLAND_DISPLAY:-}" ] || { echo 'bemoji: WAYLAND_DISPLAY is required' >&2; exit 1; }
 export BEMOJI_PICKER_CMD=wmenu
-exec /usr/bin/bemoji "$@"
+exec "${DWL_BEMOJI_BACKEND:-/usr/bin/bemoji}" "$@"

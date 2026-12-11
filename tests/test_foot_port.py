@@ -28,6 +28,17 @@ class FootPort(unittest.TestCase):
             subprocess.run(['python3', str(ROOT/'install.py'), '--prefix', str(prefix), 'uninstall'], check=True, capture_output=True)
             self.assertFalse((prefix/'share/dwl/foot.ini').exists())
 
+    def test_fish_launcher_resolves_fish_on_path(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
+            fake = pathlib.Path(tmp) / 'fish'
+            fake.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            fake.chmod(0o755)
+            env = dict(os.environ, PATH=tmp + ':' + os.environ['PATH'])
+            result = subprocess.run([str(ROOT/'session/bin/dwl-foot-fish'), 'two words'], env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines()[0], '-C')
+            self.assertEqual(result.stdout.splitlines()[-1], 'two words')
+
     def test_launcher_rejects_colon_in_path(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
             prefix = pathlib.Path(tmp) / 'prefix:unsafe'
