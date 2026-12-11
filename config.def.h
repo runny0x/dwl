@@ -66,6 +66,8 @@ static const struct xkb_rule_names xkb_rules = {
 	/* example:
 	.options = "ctrl:nocaps",
 	*/
+	.layout = "us",
+	.variant = "altgr-intl",
 	.options = NULL,
 };
 
@@ -127,7 +129,11 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 /* helper for spawning shell commands in the pre dwm-5.0 fashion */
 #define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
 
+#include "config/machine.h"
+
 /* commands */
+static const char *browsercmd[] = { BROWSER_CMD, NULL };
+static const char *privatecmd[] = { BROWSER_CMD, BROWSER_PRIVATE_FLAG, NULL };
 static const char *termcmd[] = { "kitty", NULL };
 static const char *scratchcmd[] = { "kitty", "--class", "spterm", "--name", "spterm", NULL };
 static const char *menucmd[] = { "wmenu-run", NULL };
@@ -137,8 +143,19 @@ static const Key keys[] = {
 	{ WLR_MODIFIER_CTRL,          XKB_KEY_space,       spawn,            {.v = menucmd} },
 	{ MODKEY,                    XKB_KEY_p,           spawn,            SHCMD("passmenu") },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_p,           spawn,            SHCMD("otpmenu") },
-	{ MODKEY,                    XKB_KEY_b,           spawn,            SHCMD("firefox") },
-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_b,           spawn,            SHCMD("firefox --private-window") },
+	{ MODKEY,                    XKB_KEY_b,           spawn,            {.v = browsercmd} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_b,           spawn,            {.v = privatecmd} },
+	{ MODKEY,                    XKB_KEY_Delete,      spawn,            SHCMD(POWER_MENU) },
+	MACHINE_BRIGHTNESS_KEYS
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_w,           spawn,            SHCMD("kitty -e nmtui") },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_r,           spawn,            SHCMD("kitty -e htop") },
+	{ MODKEY,                    XKB_KEY_F1,           spawn,            SHCMD("wdmenu-cheatsheets") },
+	{ 0,                         XKB_KEY_Print,        spawn,            SHCMD("maimpick full") },
+	{ WLR_MODIFIER_SHIFT,        XKB_KEY_Print,        spawn,            SHCMD("maimpick area") },
+	{ WLR_MODIFIER_CTRL,         XKB_KEY_Print,        spawn,            SHCMD("maimpick save") },
+	{ 0, XKB_KEY_XF86AudioMute,        spawn, SHCMD("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle") },
+	{ 0, XKB_KEY_XF86AudioRaiseVolume, spawn, SHCMD("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0%- && wpctl set-volume @DEFAULT_AUDIO_SINK@ 3%+") },
+	{ 0, XKB_KEY_XF86AudioLowerVolume, spawn, SHCMD("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0%+ && wpctl set-volume @DEFAULT_AUDIO_SINK@ 3%-") },
 	{ MODKEY,                    XKB_KEY_e,           spawn,            SHCMD("bemoji") },
 	{ MODKEY,                    XKB_KEY_n,           spawn,            SHCMD("wdmenu-notes") },
 	{ MODKEY,                    XKB_KEY_c,           spawn,            SHCMD("dmenu-term") },
@@ -152,6 +169,17 @@ static const Key keys[] = {
 	{ MODKEY,                    XKB_KEY_z,           incrgaps,         {.i = +3} },
 	{ MODKEY,                    XKB_KEY_x,           incrgaps,         {.i = -3} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_quotedbl,    togglesmartgaps,  {0} },
+	{ MODKEY,                    XKB_KEY_Left,        focusstack,       {.i = -1} },
+	{ MODKEY,                    XKB_KEY_Right,       focusstack,       {.i = +1} },
+	{ MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_Left,        shiftview,        {.i = -1} },
+	{ MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_j,           shiftview,        {.i = -1} },
+	{ MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_Right,       shiftview,        {.i = +1} },
+	{ MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_k,           shiftview,        {.i = +1} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Left,        shifttag,         {.i = -1} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_h,           shifttag,         {.i = -1} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Right,       shifttag,         {.i = +1} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_l,           shifttag,         {.i = +1} },
+	{ MODKEY,                    XKB_KEY_backslash,   view,             {0} },
 	{ MODKEY,                    XKB_KEY_j,           focusstack,       {.i = +1} },
 	{ MODKEY,                    XKB_KEY_k,           focusstack,       {.i = -1} },
 	{ MODKEY,                    XKB_KEY_o,           incnmaster,       {.i = +1} },
@@ -174,8 +202,11 @@ static const Key keys[] = {
 	{ MODKEY,                    XKB_KEY_f,           togglefullscreen, {0} },
 	{ MODKEY,                    XKB_KEY_0,           view,             {.ui = ~0} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_0,           tag,              {.ui = ~0} },
-	{ MODKEY,                    XKB_KEY_comma,       focusmon,         {.i = WLR_DIRECTION_LEFT} },
-	{ MODKEY,                    XKB_KEY_period,      focusmon,         {.i = WLR_DIRECTION_RIGHT} },
+	{ MODKEY,                    XKB_KEY_slash,        spawn,            SHCMD("mpc toggle") },
+	{ MODKEY,                    XKB_KEY_comma,        spawn,            SHCMD("mpc prev") },
+	{ MODKEY,                    XKB_KEY_period,       spawn,            SHCMD("mpc next") },
+	{ MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_comma,       focusmon,         {.i = WLR_DIRECTION_LEFT} },
+	{ MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_period,      focusmon,         {.i = WLR_DIRECTION_RIGHT} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_comma,       tagmon,           {.i = WLR_DIRECTION_LEFT} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_period,      tagmon,           {.i = WLR_DIRECTION_RIGHT} },
 	TAGKEYS(                     XKB_KEY_1,           0),

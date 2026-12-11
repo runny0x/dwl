@@ -1,0 +1,7 @@
+# Keyboard and machine configuration
+
+`config.def.h` contains shared bindings. On first build it is copied to the local `config.h`; an existing `config.h` is deliberately not overwritten, so merge changes into it or remove it before rebuilding. Select the desktop template (default) or build with `make CPPFLAGS=-DDWL_LAPTOP`. Rebuild after changing profile; `make` does not track changes to command-line flags, so remove `dwl` or run `make clean` first. Templates in `config/` define browser, private flag, power menu and brightness bindings. Edit them for the target machine; commands are resolved via PATH, not user-specific paths.
+
+Print copies a full capture, Shift+Print copies a selected area, and Ctrl+Print saves the clipboard PNG. Ensure the Wayland `session/bin/maimpick` precedes any X11 implementation on PATH and its dependencies are installed. Audio uses wpctl; media keys use mpc. External menu, terminal, browser and brightness commands must be installed/configured separately. No dependency is installed by this repository.
+
+Mod+comma/period control mpc; Mod+Ctrl+comma/period focus monitors, and Mod+Shift+comma/period move clients between monitors. Shifted tag masks wrap over nine tags. Mod+Left/Right and Mod+j/k focus clients. The DWM push-stack keys and Mod+v focus-first are not implemented. Mod+Shift+backslash bar toggle requires the separately integrated bar. Live keyboard, menu, brightness, screenshots and multi-monitor behavior still need testing in a Wayland session.

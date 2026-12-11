@@ -352,6 +352,8 @@ static void drawbars(void);
 static void focusclient(Client *c, int lift);
 static void focusmon(const Arg *arg);
 static void focusstack(const Arg *arg);
+static void shiftview(const Arg *arg);
+static void shifttag(const Arg *arg);
 static Client *focustop(Monitor *m);
 static void fullscreennotify(struct wl_listener *listener, void *data);
 static void gpureset(struct wl_listener *listener, void *data);
@@ -3157,6 +3159,31 @@ clocktick(void *data)
 	drawbars();
 	wl_event_source_timer_update(clock_event_source, 1000);
 	return 0;
+}
+
+#include "tag-shift.h"
+
+void
+shiftview(const Arg *arg)
+{
+	Arg shifted;
+	if (!selmon)
+		return;
+	shifted.ui = shift_tags(selmon->tagset[selmon->seltags], arg->i, TAGCOUNT);
+	if (shifted.ui)
+		view(&shifted);
+}
+
+void
+shifttag(const Arg *arg)
+{
+	Client *sel = selmon ? focustop(selmon) : NULL;
+	Arg shifted;
+	if (!sel)
+		return;
+	shifted.ui = shift_tags(sel->tags, arg->i, TAGCOUNT);
+	if (shifted.ui)
+		tag(&shifted);
 }
 
 void

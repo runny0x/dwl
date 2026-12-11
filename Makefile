@@ -17,7 +17,7 @@ DWLCFLAGS = `$(PKG_CONFIG) --cflags $(PKGS)` $(WLR_INCS) $(DWLCPPFLAGS) $(DWLDEV
 LDLIBS    = `$(PKG_CONFIG) --libs $(PKGS)` $(WLR_LIBS) -lm $(LIBS)
 
 all: dwl
-dwl: dwl.c client.h config.h ime.h util.h wm-layout.h drwl.h bar_logic.h config.mk cursor-shape-v1-protocol.h \
+dwl: dwl.c client.h config.h config/machine.h config/machine-desktop.h config/machine-laptop.h tag-shift.h ime.h util.h wm-layout.h drwl.h bar_logic.h config.mk cursor-shape-v1-protocol.h \
 	ext-image-copy-capture-v1-protocol.h \
 	pointer-constraints-unstable-v1-protocol.h wlr-layer-shell-unstable-v1-protocol.h \
 	wlr-output-power-management-unstable-v1-protocol.h xdg-shell-protocol.h
@@ -51,21 +51,24 @@ xdg-shell-protocol.h:
 config.h:
 	cp config.def.h $@
 clean:
-	rm -f dwl *.o *-protocol.h tests/bar_logic_test
+	rm -f dwl *.o *-protocol.h tests/tile_test tests/tag-shift_test tests/bar_logic_test
 
 test:
 	$(CC) -std=c99 -Wall -Wextra -Werror tests/tile.c -o tests/tile_test
 	./tests/tile_test
-	rm -f tests/tile_test
+	$(CC) -std=c99 -Wall -Wextra -Werror tests/tag-shift.c -o tests/tag-shift_test
+	./tests/tag-shift_test
 	$(CC) -std=c99 -Wall -Wextra -Werror -I. tests/bar_logic.c -o tests/bar_logic_test
 	./tests/bar_logic_test
-	rm -f tests/bar_logic_test
+	rm -f tests/tile_test tests/tag-shift_test tests/bar_logic_test
+	python3 -m unittest discover -s tests -p 'test_*.py'
 
 dist: clean
 	mkdir -p dwl-$(VERSION)/tests
-	cp tests/tile.c tests/bar_logic.c dwl-$(VERSION)/tests/
+	cp tests/tile.c tests/tag-shift.c tests/bar_logic.c tests/test_*.py dwl-$(VERSION)/tests/
+	cp -R config session docs dwl-$(VERSION)/
 	cp -R LICENSE* Makefile CHANGELOG.md README.md client.h config.def.h \
-		config.mk protocols dwl.1 dwl.c ime.h util.h wm-layout.h drwl.h bar_logic.h dwl.desktop \
+		config.mk protocols dwl.1 dwl.c ime.h util.h wm-layout.h tag-shift.h drwl.h bar_logic.h dwl.desktop \
 		dwl-$(VERSION)
 	tar -caf dwl-$(VERSION).tar.gz dwl-$(VERSION)
 	rm -rf dwl-$(VERSION)
