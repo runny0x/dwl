@@ -35,6 +35,7 @@ version of `wlroots` should target this branch.
 ### Building dwl
 dwl has the following dependencies:
 - libinput
+- fcft and pixman (integrated bar)
 - wayland
 - wlroots (compiled with the libinput backend)
 - xkbcommon
@@ -52,6 +53,15 @@ development packages) and run `make`. If you wish to build against a released
 version of wlroots (*you probably do*), use a [release] or a [0.x branch]. If
 you want to use the unstable development `main` branch, you need to use the git
 version of [wlroots].
+
+If the installed fcft pkg-config metadata refers to a missing `tllist.pc`,
+install the matching tllist development package where possible. For an isolated
+dynamic-build test only, when the already-installed fcft binary needs no tllist
+headers in dwl, a temporary `tllist.pc` containing `Name: tllist`,
+`Description: local metadata placeholder`, `Version: 1.0.1`, and an empty
+`Cflags:` can be placed in a scratch directory and that directory prepended to
+`PKG_CONFIG_PATH` for `make`. This does not install tllist or support static
+linking; it is not a substitute for the actual development package.
 
 To enable XWayland, you should uncomment its flags in `config.mk`.
 
@@ -76,10 +86,10 @@ otherwise you need to add yourself in the `seat` group and enable/start the
 seatd daemon.
 
 When dwl is run with no arguments, it will launch the server and begin handling
-any shortcuts configured in `config.h`. There is no status bar or other
-decoration initially; these are instead clients that can be run within the
-Wayland session. Do note that the default background color is grey. This can be
-modified in `config.h`.
+any shortcuts configured in `config.h`. The integrated bar shows occupied and
+selected tags, the layout, focused title and clock. Middle-click the root
+background to toggle it. The default background color can be modified in
+`config.h`.
 
 If you would like to run a script or command automatically at startup, you can
 specify the command using the `-s` option. This command will be executed as a
