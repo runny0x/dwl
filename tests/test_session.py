@@ -28,6 +28,44 @@ class SessionTests(unittest.TestCase):
             self.fail(f'missing script {path}')
         return subprocess.run([str(path), *args], env=self.env, capture_output=True)
 
+    def test_passmenu_copies_selected_entry_via_pass(self):
+        store = self.home / '.password-store'
+        (store / 'folder').mkdir(parents=True)
+        (store / 'folder' / 'entry.gpg').touch()
+        self.env['WAYLAND_DISPLAY'] = 'wayland-test'
+        self.env['PASSWORD_STORE_DIR'] = str(store)
+        self.tool('wmenu', 'printf "folder/entry\\n"')
+        self.tool('pass', 'printf "%s\\n" "$@" > "$LOG"')
+        result = self.run_script('passmenu')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), 'show\n-c\n--\nfolder/entry\n')
+
+    def test_passmenu_cancel_and_unlisted_selection_never_call_pass(self):
+        store = self.home / 'store'
+        store.mkdir()
+        (store / 'entry.gpg').touch()
+        self.env.update(WAYLAND_DISPLAY='wayland-test', PASSWORD_STORE_DIR=str(store))
+        self.tool('pass', 'echo called > "$LOG"')
+        self.tool('wmenu', 'exit 1')
+        self.assertEqual(self.run_script('passmenu').returncode, 0)
+        self.assertFalse(self.log.exists())
+        self.tool('wmenu', 'printf "../other\\n"')
+        self.assertNotEqual(self.run_script('passmenu').returncode, 0)
+        self.assertFalse(self.log.exists())
+        self.assertNotEqual(self.run_script('passmenu', '--type').returncode, 0)
+        self.assertFalse(self.log.exists())
+
+    def test_bemoji_uses_native_picker_and_clipboard(self):
+        self.env['WAYLAND_DISPLAY'] = 'wayland-test'
+        self.env['BEMOJI_CUSTOM_LIST'] = str(self.home / 'emoji.txt')
+        self.env['BEMOJI_HISTORY_LOCATION'] = str(self.home)
+        pathlib.Path(self.env['BEMOJI_CUSTOM_LIST']).write_text('🐈 cat\n')
+        self.tool('wmenu', 'printf "🐈 cat\\n"')
+        self.tool('wl-copy', 'cat > "$LOG"')
+        result = self.run_script('bemoji', '-p')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), '🐈\n')
+
     def test_native_menus_keep_selection_and_cancel_behavior(self):
         notes = self.home / 'documents/notes'
         notes.mkdir(parents=True)

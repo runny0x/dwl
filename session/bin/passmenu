@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Wayland passmenu: delegate clipboard handling and expiry to pass itself.
+if [[ -z ${WAYLAND_DISPLAY:-} ]]; then
+    echo 'passmenu: WAYLAND_DISPLAY is required' >&2
+    exit 1
+fi
+if [[ ${1:-} == --type ]]; then
+    echo 'passmenu: --type is unavailable; use clipboard mode' >&2
+    exit 1
+fi
+shopt -s nullglob globstar
+prefix=${PASSWORD_STORE_DIR:-$HOME/.password-store}
+files=( "$prefix"/**/*.gpg )
+entries=( "${files[@]#"$prefix"/}" )
+entries=( "${entries[@]%.gpg}" )
+((${#entries[@]})) || exit 0
+entry=$(printf '%s\n' "${entries[@]}" | wmenu "$@") || exit 0
+[[ -n $entry ]] || exit 0
+for candidate in "${entries[@]}"; do
+    if [[ $entry == "$candidate" && $entry != *$'\n'* ]]; then
+        exec pass show -c -- "$entry"
+    fi
+done
+echo 'passmenu: invalid selection' >&2
+exit 1
