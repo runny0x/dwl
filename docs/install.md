@@ -1,6 +1,6 @@
 # Build, installation, trial and rollback
 
-These instructions assess integrated source `6678ad9`, upstream base `98bea2c27f99c549023fb394bfd983a439d8ccb9`; recheck for later revisions. They do not alter your running X11 session. Read [session/README.md](../session/README.md) for precise launcher and script semantics and [feature parity](feature-parity.md) before deciding to switch.
+These instructions apply to the integrated source based on upstream `98bea2c27f99c549023fb394bfd983a439d8ccb9`. They do not alter your running X11 session. Read [session/README.md](../session/README.md) for precise launcher and script semantics and [feature parity](feature-parity.md) before deciding to switch.
 
 ## Dependencies
 
@@ -19,7 +19,7 @@ Runtime depends on choices: seatd/libseat or a working logind-compatible seat ba
 
 ## Build and stage
 
-**Observed blocker at `6678ad9`:** `make test` passed the three C test executables and 19 Python tests (one skipped), but ordinary `make` failed on this host. Besides missing `tllist.pc`, `dwl.c` uses undeclared `TAGCOUNT` in `shiftview` and `shifttag`. Installing dependencies alone therefore does not fix this snapshot; an implementation fix and successful combined build are needed before staging. The isolated bar branch was built and headless foot worked; neither proves this snapshot builds or a target desktop session. The user reports that a later integrated build succeeded warning-free using a scratch-only dynamic fcft `tllist.pc` metadata workaround; three C tests and 19 Python tests passed, and combined headless dwl with real foot exited 0 (as did the compositor). Its revision was not supplied, Xwayland was unavailable, and no interactive behavior was tested. Install the real dependency rather than relying on scratch metadata for deployment.
+**Build evidence:** the combined source built without compiler warnings with wlroots 0.20.2 and passed `make test` using a scratch-only metadata workaround for this host's missing `tllist.pc`. A real foot client and both native and scratch-provided Xwayland clients ran headlessly with clean shutdown. The earlier undeclared `TAGCOUNT` integration error was fixed in `113a7e1`. These tests do not establish interactive or hardware-session parity. Install the real tllist development dependency for deployment rather than relying on scratch metadata.
 
 From the intended checkout (not a concurrently edited worktree):
 
