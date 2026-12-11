@@ -85,6 +85,19 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text().splitlines(), ['-q', str(song)])
 
+    def test_music_default_uses_home_music_without_machine_mount(self):
+        music = self.home / 'Music'
+        music.mkdir()
+        song = music / 'default.flac'
+        song.touch()
+        self.env.pop('DWL_MUSIC_DIR', None)
+        self.env.pop('XDG_MUSIC_DIR', None)
+        self.tool('wmenu', 'cat')
+        self.tool('cmus-remote', 'printf "%s\\n" "$@" > "$LOG"')
+        result = self.run_script('wdmenu-music')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), ['-q', str(song)])
+
     def test_native_menus_keep_selection_and_cancel_behavior(self):
         notes = self.home / 'documents/notes'
         notes.mkdir(parents=True)

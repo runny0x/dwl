@@ -13,7 +13,7 @@ cd /home/mattia/src/dwl-migration
  git remote -v
 ```
 
-Stop if anything needed is uncommitted: review and commit it deliberately, or back it up separately. A bundle only contains committed Git objects; it does not contain ignored `config.h`, untracked files, other home configuration, secrets, or the Git working tree. Inspect and separately back up any needed files, including your fish configuration, wallpapers, password store and GPG keys, with appropriate encryption and permissions. Keep fish configuration and private data in a separate **encrypted, off-machine backup** and review it before any selective restore. Fish includes `conf.d/secrets.fish`, `fish_variables` and X11 autologin `conf.d/login.fish`: do not put those files into this repository or bundle, print their contents, or blindly restore autostart on the fresh system. Do not blindly transfer secrets to an untrusted device. The home and pinentry integration is pending; this bundle is not a complete home backup.
+Stop if anything needed is uncommitted: review and commit it deliberately, or back it up separately. A bundle only contains committed Git objects; it does not contain ignored `config.h`, untracked files, other home configuration, secrets, or the Git working tree. Inspect and separately back up any needed files, including your fish configuration, wallpapers, password store and GPG keys, with appropriate encryption and permissions. Keep fish configuration and private data in a separate **encrypted, off-machine backup** and review it before any selective restore. Fish includes `conf.d/secrets.fish`, `fish_variables` and X11 autologin `conf.d/login.fish`: do not put those files into this repository or bundle, print their contents, or blindly restore autostart on the fresh system. Do not blindly transfer secrets to an untrusted device. The home-directory and GTK pinentry fixes are included in the repository; this bundle is still not a complete home backup.
 
 The repository itself and its history may contain sensitive or identifying material: the old dwm audit can contain identifying local paths. Review the tracked content and history before sharing or publishing the bundle; keep it private and encrypted. A Git bundle contains history, not just the current snapshot.
 
@@ -53,7 +53,8 @@ The last two IDs must match the recorded final commit. A clone from a bundle doe
 sudo pacman -Syu --needed base-devel pkgconf git python \
   wlroots0.20 wayland wayland-protocols libinput libxkbcommon pixman fcft tllist \
   libxcb xcb-util-wm mesa seatd dbus xorg-xwayland \
-  foot fish wmenu noto-fonts noto-fonts-emoji
+  foot fish wmenu noto-fonts noto-fonts-emoji pinentry \
+  wl-clipboard grim slurp swaybg pipewire wireplumber fd yazi micro cmus
 ```
 
 These package names were checked against the configured Arch package database; the official `wlroots0.20` package provides the `wlroots-0.20` pkg-config interface and depends on libseat from `seatd` ([package details](https://archlinux.org/packages/extra/x86_64/wlroots0.20/)). This is a **0.20 API/ABI series pin**, not a frozen package version: Arch is rolling, so record `pacman -Q` output and preserve package archives/repositories separately if exact versions are required. If `wlroots0.20` disappears, stop and obtain a compatible 0.20 build; do not silently substitute a newer API. XWayland is enabled in the tracked build and installed here for X11 applications. Mesa is the Intel graphics stack; libseat normally uses logind on Arch. Do not install an Xorg video driver for this Wayland recipe.
@@ -89,6 +90,10 @@ The runtime check must succeed, and the directory must belong to your user and b
 
 On the tracked default, Super+Return opens foot, Ctrl+Space opens the run menu, Super+Shift+q exits dwl. `dwl-foot` uses the shipped foot config, which selects fish; see [foot notes](foot.md). If the screen is black or input fails, switch to another VT with Ctrl+Alt+F3/F4, log in, inspect the printed session log (`ls -lt ~/.local/state/dwl-test/` then read the relevant file), and stop only the affected dwl process if necessary. Check logind seat/device access, Mesa and connected display; do not assume there is a working X11 session. Logs can contain private information. No successful hardware launch or screen sharing has yet been established.
 
+For GTK pinentry, ensure the installed GPG agent is configured to launch the distribution's `pinentry-gtk` executable; the compositor's rules identify `pinentry-gtk` and `Pinentry-gtk` but do not select the pinentry backend. Inspect your existing `~/.gnupg/gpg-agent.conf` before editing, never overwrite it blindly, and use the exact path reported by `command -v pinentry-gtk` for a `pinentry-program` entry. Restart the user's GPG agent only when safe, using `gpgconf --kill gpg-agent`; this affects current GPG operations. Other pinentry backends may have different app IDs. Verify with a test prompt, not by exposing a real password.
+
+The repository includes a byte-for-byte copy of the previous wallpaper as an installation fallback; an existing user wallpaper has priority. Its origin and redistribution rights are unknown, so keep the bundle private. Set `DWL_MUSIC_DIR` in the session environment to the actual migrated library path; otherwise the music picker defaults to `$XDG_MUSIC_DIR` or `$HOME/Music`. Optional tools such as `bemoji`, `pass-otp`, the DDC `bright` helper, cheatsheet PDFs and personal notes need separate installation or backup; this package list does not restore them.
+
 For optional screenshot helpers and wallpaper:
 
 ```sh
@@ -115,4 +120,4 @@ Do not run the Arch package or `loginctl` commands unchanged on Artix. Repositor
 
 ## Acceptance and removal
 
-Record actual results for GPU/seat, keyboard, terminal, native and XWayland clients, clipboard, monitor/hotplug, audio and clean exit using the [hardware checklist](native-test-checklist.md) and [feature matrix](feature-parity.md). Pinentry, home reconstruction and screen sharing remain pending. To remove the private install from the same checkout, exit dwl and run `python3 install.py --prefix "$HOME/dwl-test" uninstall`; modified files are preserved, as are directories and logs. Inspect them manually. Do not use `make uninstall` on a shared prefix.
+Record actual results for GPU/seat, keyboard, terminal, native and XWayland clients, clipboard, monitor/hotplug, audio and clean exit using the [hardware checklist](native-test-checklist.md) and [feature matrix](feature-parity.md). Pinentry and the compositor-launched terminal's home directory are implemented and have isolated tests; screen sharing remains pending. To remove the private install from the same checkout, exit dwl and run `python3 install.py --prefix "$HOME/dwl-test" uninstall`; modified files are preserved, as are directories and logs. Inspect them manually. Do not use `make uninstall` on a shared prefix.

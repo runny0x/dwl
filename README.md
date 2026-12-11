@@ -4,6 +4,7 @@ An experimental, opt-in migration of a customized dwm/X11 desktop to dwl, a wlro
 
 ## Start here
 
+- [Reconstruct and start on the Intel workstation](docs/intel-reconstruction.md)
 - [Build, dependencies, installation and rollback](docs/install.md)
 - [Feature-by-feature parity and remaining work](docs/feature-parity.md)
 - [Opt-in session, scripts and limitations](session/README.md)
