@@ -12,13 +12,9 @@ This is an inventory of the current test machine, not a claim that a native DWL 
 - `tllist`, `xorg-xwayland` and the other requested dependencies have since been installed by the user; check optional tools before use. `kitty`, `foot` and `wpctl` were present at the original inspection. XWayland is required for X11-only clients.
 - Versions observed: wlroots 0.20.2, Wayland 1.26.0, wayland-protocols 1.50, libinput 1.32.0, xkbcommon 1.13.3, fcft 3.3.3, pixman 0.46.4, egl-wayland 1.1.24. Test builds also used an extracted, checksum-verified genuine Arch tllist 1.1.0 package; it was not installed system-wide.
 
-## Seat and recovery
+## Session boundary
 
-Use a separate local VT login, not a terminal emulator inside X11. VT switching suspends the old seat session and transfers the active seat; the sessions do not render simultaneously on the same seat. X11 and DWL both request the same DRM device, and a driver or seat backend may not release/reacquire it cleanly. The exact NVIDIA combination is untested. Do not start a second compositor on the active X11 VT or attempt to steal DRM master.
-
-Before testing, save work and note the original VT (currently VT1, but recheck `loginctl`). From a separate VT, run the repository's dedicated test launcher following the installation guide, with no inherited `DISPLAY`, `WAYLAND_DISPLAY`, or stale graphical-session bus. Return to the original VT using Ctrl+Alt+F1 (or the VT reported by logind). If DWL remains running or keyboard focus is lost, switch to another text VT and terminate only the recorded DWL PID belonging to the test login; do not run `pkill dwl`, stop logind, unload graphics modules, or reboot as an initial recovery step. Preserve the log. If VT switching fails, remote SSH access, if already available, can recover the test process; avoid enabling network services solely for this test without approval.
-
-If the old graphical session cannot safely reacquire the seat, stop testing and report the log. The safer alternative is a planned maintenance window with work saved and X11 cleanly exited by the user before starting DWL; do not automate that transition. A black screen or failed modeset is not evidence that Intel/Mesa will behave the same way.
+Save work before manually starting a native session from an appropriate local seat login. A prior NVIDIA native session was reported; that is not proof of full parity, safe renderer-loss cleanup, or behavior on future Intel hardware. Do not start a graphical session automatically as a test. Keep your existing desktop and avoid changing drivers or kernel configuration as part of this procedure.
 
 ## Diagnostics, read-only unless marked
 
