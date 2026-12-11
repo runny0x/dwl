@@ -77,6 +77,7 @@
 
 #include "xdg-shell-protocol.h"
 #include "util.h"
+#include "wm-layout.h"
 
 /* macros */
 #define CLEANMASK(mask)         (mask & ~WLR_MODIFIER_CAPS)
@@ -223,6 +224,7 @@ struct Monitor {
 	float mfact;
 	int gamma_lut_changed;
 	int nmaster;
+	struct wm_gaps gaps;
 	char ltsymbol[16];
 	int asleep;
 };
@@ -311,6 +313,10 @@ static void fullscreennotify(struct wl_listener *listener, void *data);
 static void gpureset(struct wl_listener *listener, void *data);
 static void handlesig(int signo);
 static void incnmaster(const Arg *arg);
+static void incrgaps(const Arg *arg);
+static void defaultgaps(const Arg *arg);
+static void togglegaps(const Arg *arg);
+static void togglesmartgaps(const Arg *arg);
 static void inputdevice(struct wl_listener *listener, void *data);
 static const Key *keybinding(uint32_t mods, xkb_keysym_t sym);
 static void keypress(struct wl_listener *listener, void *data);
@@ -429,6 +435,7 @@ static struct wlr_output_layout *output_layout;
 static struct wlr_box sgeom;
 static struct wl_list mons;
 static Monitor *selmon;
+static int enablegaps = 1, smartgaps = 0;
 static int consumed[KEY_MAX + 1];
 
 /* global event handlers */
@@ -1162,6 +1169,7 @@ createmon(struct wl_listener *listener, void *data)
 			m->m.y = r->y;
 			m->mfact = r->mfact;
 			m->nmaster = r->nmaster;
+			m->gaps = (struct wm_gaps){10, 30, 20, 10};
 			m->lt[0] = r->lt;
 			m->lt[1] = &layouts[LENGTH(layouts) > 1 && r->lt != &layouts[1]];
 			strncpy(m->ltsymbol, m->lt[m->sellt]->symbol, LENGTH(m->ltsymbol));
@@ -2882,9 +2890,10 @@ tagmon(const Arg *arg)
 void
 tile(Monitor *m)
 {
-	unsigned int mw, my, ty;
 	int i, n = 0;
 	Client *c;
+	struct wm_box b, area = {m->w.x, m->w.y, m->w.width, m->w.height};
+	struct wm_gaps gaps;
 
 	wl_list_for_each(c, &clients, link)
 		if (VISIBLEON(c, m) && !c->isfloating && !c->isfullscreen)
@@ -2892,25 +2901,47 @@ tile(Monitor *m)
 	if (n == 0)
 		return;
 
-	if (n > m->nmaster)
-		mw = m->nmaster ? (int)roundf(m->w.width * m->mfact) : 0;
-	else
-		mw = m->w.width;
-	i = my = ty = 0;
+	gaps = wm_effective_gaps(m->gaps, enablegaps, smartgaps, n);
+	i = 0;
 	wl_list_for_each(c, &clients, link) {
 		if (!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
 			continue;
-		if (i < m->nmaster) {
-			resize(c, (struct wlr_box){.x = m->w.x, .y = m->w.y + my, .width = mw,
-				.height = (m->w.height - my) / (MIN(n, m->nmaster) - i)}, 0);
-			my += c->geom.height;
-		} else {
-			resize(c, (struct wlr_box){.x = m->w.x + mw, .y = m->w.y + ty,
-				.width = m->w.width - mw, .height = (m->w.height - ty) / (n - i)}, 0);
-			ty += c->geom.height;
-		}
+		b = wm_tile(area, gaps, n, m->nmaster, m->mfact, i);
+		resize(c, (struct wlr_box){b.x, b.y, MAX(1, b.width), MAX(1, b.height)}, 0);
 		i++;
 	}
+}
+
+void
+incrgaps(const Arg *arg)
+{
+	if (!selmon || !arg) return;
+	selmon->gaps = wm_adjust_gaps(selmon->gaps, arg->i);
+	arrange(selmon);
+}
+
+void
+defaultgaps(const Arg *arg)
+{
+	if (!selmon) return;
+	selmon->gaps = (struct wm_gaps){10, 30, 20, 10};
+	arrange(selmon);
+}
+
+void
+togglegaps(const Arg *arg)
+{
+	Monitor *m;
+	enablegaps = !enablegaps;
+	wl_list_for_each(m, &mons, link) arrange(m);
+}
+
+void
+togglesmartgaps(const Arg *arg)
+{
+	Monitor *m;
+	smartgaps = !smartgaps;
+	wl_list_for_each(m, &mons, link) arrange(m);
 }
 
 void
