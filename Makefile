@@ -51,7 +51,7 @@ xdg-shell-protocol.h:
 config.h:
 	cp config.def.h $@
 clean:
-	rm -f dwl *.o *-protocol.h tests/tile_test tests/tag-shift_test tests/bar_logic_test tests/drwl-test tests/ancestry-test tests/swallow-test tests/stack-test tests/dwl-headless
+	rm -f dwl *.o *-protocol.h tests/tile_test tests/tag-shift_test tests/bar_logic_test tests/drwl-test tests/ancestry-test tests/swallow-test tests/stack-test tests/dwl-headless tests/dwl-sanitizer
 
 test: dwl
 	$(CC) -std=c99 -Wall -Wextra -Werror tests/tile.c -o tests/tile_test
@@ -76,9 +76,18 @@ test: dwl
 tests/dwl-headless: dwl
 	$(CC) dwl.c $(DWLCFLAGS) -DDWL_SWALLOW_TEST $(LDFLAGS) $(LDLIBS) -o $@
 
+# Compile and link a separate instrumented executable; never reuse normal objects.
+sanitizer-build: dwl
+	$(CC) dwl.c $(DWLCFLAGS) -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -DDWL_SWALLOW_TEST $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o tests/dwl-sanitizer
+
+sanitizer-stress: sanitizer-build
+	python3 tests/stress.py
+
+.PHONY: sanitizer-build sanitizer-stress
+
 dist: clean
 	mkdir -p dwl-$(VERSION)/tests
-	cp tests/tile.c tests/tag-shift.c tests/bar_logic.c tests/drwl.c tests/ancestry.c tests/swallow.c tests/stack.c tests/headless.py tests/test_*.py dwl-$(VERSION)/tests/
+	cp tests/tile.c tests/tag-shift.c tests/bar_logic.c tests/drwl.c tests/ancestry.c tests/swallow.c tests/stack.c tests/headless.py tests/stress.py tests/test_*.py dwl-$(VERSION)/tests/
 	cp -R config session docs dwl-$(VERSION)/
 	cp -R LICENSE* Makefile CHANGELOG.md README.md client.h config.def.h \
 		config.mk protocols dwl.1 dwl.c ime.h util.h wm-layout.h tag-shift.h drwl.h bar_logic.h swallow.h SWALLOW.md dwl.desktop \
