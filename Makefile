@@ -51,7 +51,7 @@ xdg-shell-protocol.h:
 config.h:
 	cp config.def.h $@
 clean:
-	rm -f dwl *.o *-protocol.h tests/tile_test tests/tag-shift_test tests/bar_logic_test tests/drwl-test tests/ancestry-test tests/swallow-test tests/stack-test tests/monitor-test tests/dwl-headless tests/dwl-sanitizer
+	rm -f dwl *.o *-protocol.h tests/tile_test tests/tag-shift_test tests/bar_logic_test tests/drwl-test tests/ancestry-test tests/swallow-test tests/stack-test tests/monitor-test tests/dwl-headless tests/dwl-sanitizer tests/scratch-instrument
 
 test: dwl
 	$(CC) -std=c99 -Wall -Wextra -Werror tests/tile.c -o tests/tile_test
@@ -85,11 +85,20 @@ sanitizer-build: dwl
 sanitizer-stress: sanitizer-build
 	python3 tests/stress.py
 
-.PHONY: sanitizer-build sanitizer-stress
+# Real-client scratchpad regression; requires foot and the headless backend.
+tests/scratch-instrument: tests/scratch-instrument.c dwl
+	$(CC) tests/scratch-instrument.c $(DWLCFLAGS) -O0 -Wno-pedantic -finstrument-functions $(LDFLAGS) $(LDLIBS) -o $@
+
+scratch-geometry-test: tests/scratch-instrument
+	python3 tests/scratch-geometry.py
+	DWL_TEST_SIZE=800x500 python3 tests/scratch-geometry.py
+	DWL_TEST_SIZE=4000x3000 python3 tests/scratch-geometry.py
+
+.PHONY: sanitizer-build sanitizer-stress scratch-geometry-test
 
 dist: clean
 	mkdir -p dwl-$(VERSION)/tests
-	cp tests/tile.c tests/tag-shift.c tests/bar_logic.c tests/drwl.c tests/ancestry.c tests/swallow.c tests/stack.c tests/monitor.c tests/headless.py tests/stress.py tests/test_*.py dwl-$(VERSION)/tests/
+	cp tests/tile.c tests/tag-shift.c tests/bar_logic.c tests/drwl.c tests/ancestry.c tests/swallow.c tests/stack.c tests/monitor.c tests/headless.py tests/stress.py tests/scratch-geometry.py tests/scratch-instrument.c tests/test_*.py dwl-$(VERSION)/tests/
 	cp -R config session docs dwl-$(VERSION)/
 	cp -R LICENSE* Makefile install.py CHANGELOG.md README.md client.h config.def.h \
 		config.mk protocols dwl.1 dwl.c ime.h util.h wm-layout.h tag-shift.h drwl.h bar_logic.h swallow.h SWALLOW.md dwl.desktop \

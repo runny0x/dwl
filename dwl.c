@@ -690,6 +690,16 @@ arrange(Monitor *m)
 
 	wl_list_for_each(c, &clients, link) {
 		if (c->mon == m) {
+			/* Like dwm's showhide(), center the outer rectangle in the
+			 * usable area without changing the client's requested size. */
+			if (c->isscratch && c->isfloating && !c->isfullscreen
+					&& !c->swallowedby && VISIBLEON(c, m)) {
+				struct wlr_box geo = c->geom;
+				geo.x = m->w.x + (m->w.width - geo.width) / 2;
+				geo.y = m->w.y + (m->w.height - geo.height) / 2;
+				if (memcmp(&geo, &c->geom, sizeof(geo)))
+					resize(c, geo, 0);
+			}
 			wlr_scene_node_set_enabled(&c->scene->node, VISIBLEON(c, m));
 			client_set_suspended(c, !VISIBLEON(c, m)
 					&& (!c->image_capture_source

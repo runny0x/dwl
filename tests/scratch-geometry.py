@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Exercise real foot mapping and later commits on an isolated headless output."""
+import os
+import pathlib
+import re
+import signal
+import subprocess
+import tempfile
+import time
+
+root = pathlib.Path(__file__).resolve().parent.parent
+with tempfile.TemporaryDirectory(prefix='dwl-geometry-', dir=os.environ.get('TMPDIR')) as runtime:
+    os.chmod(runtime, 0o700)
+    env = dict(os.environ, XDG_RUNTIME_DIR=runtime, WLR_BACKENDS='headless',
+               WLR_RENDERER='pixman', WLR_LIBINPUT_NO_DEVICES='1')
+    with open(pathlib.Path(runtime) / 'log', 'w+') as log:
+        compositor = subprocess.Popen([str(root / 'tests/scratch-instrument')], env=env,
+                                      stdout=subprocess.DEVNULL, stderr=log)
+        client = None
+        try:
+            for _ in range(200):
+                sockets = list(pathlib.Path(runtime).glob('wayland-[0-9]'))
+                if sockets:
+                    break
+                if compositor.poll() is not None:
+                    raise RuntimeError('compositor exited')
+                time.sleep(.05)
+            else:
+                raise RuntimeError('no Wayland socket')
+            env['WAYLAND_DISPLAY'] = sockets[0].name
+            command = ['foot', '-a', 'spterm']
+            if os.environ.get('DWL_TEST_SIZE'):
+                command += ['-w', os.environ['DWL_TEST_SIZE']]
+            client = subprocess.Popen(command + ['sh', '-c', 'printf initial; sleep 0.5; printf later; sleep 5'],
+                                      env=env, stdout=log, stderr=log)
+            time.sleep(2)
+            log.flush()
+            text = pathlib.Path(runtime, 'log').read_text()
+            rows = re.findall(r'SCRATCH (-?\d+) (-?\d+) (\d+) (\d+) AREA (-?\d+) (-?\d+) (\d+) (\d+)', text)
+            assert rows, text
+            assert len(re.findall(r'^COMMIT ', text, re.MULTILINE)) >= 2, text
+            x, y, w, h, ax, ay, aw, ah = map(int, rows[-1])
+            assert abs(2 * (x - ax) + w - aw) <= 1, (x, y, w, h, ax, ay, aw, ah)
+            assert abs(2 * (y - ay) + h - ah) <= 1, (x, y, w, h, ax, ay, aw, ah)
+            initial = tuple(map(int, rows[0]))
+            assert (w, h) == initial[2:4], (initial, rows[-1])
+            print('scratch geometry after map and later commit:', rows[-1])
+        finally:
+            if client and client.poll() is None:
+                client.terminate()
+                client.wait(timeout=5)
+            if compositor.poll() is None:
+                compositor.send_signal(signal.SIGTERM)
+                compositor.wait(timeout=5)
