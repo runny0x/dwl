@@ -11,7 +11,17 @@ fi
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=dwl
 # This dwl emits status on stdout, but its integrated bar does not consume it.
 # Discard it rather than block or fill a session log.
-startup='exec "${XDG_CONFIG_HOME:-$HOME/.config}/dwl/autostart"'
+# Resolve the installed resource relative to this launcher, including PATH lookup.
+launcher=$(command -v "$0") || exit 1
+bindir=$(CDPATH= cd -- "$(dirname -- "$launcher")" && pwd -P) || exit 1
+DWL_DEFAULT_AUTOSTART=$bindir/../share/dwl/autostart
+# Installed helpers must win over similarly named legacy user scripts.
+if [ -f "$DWL_DEFAULT_AUTOSTART" ]; then
+    PATH=$bindir:$PATH
+    export PATH
+fi
+export DWL_DEFAULT_AUTOSTART
+startup='if [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/dwl/autostart" ]; then exec "${XDG_CONFIG_HOME:-$HOME/.config}/dwl/autostart"; else exec "$DWL_DEFAULT_AUTOSTART"; fi'
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
     exec dbus-run-session -- dwl -s "$startup" > /dev/null
 fi

@@ -106,25 +106,26 @@ dist: clean
 	mkdir -p dwl-$(VERSION)/tests
 	cp tests/tile.c tests/tag-shift.c tests/bar_logic.c tests/drwl.c tests/ancestry.c tests/swallow.c tests/stack.c tests/monitor.c tests/headless.py tests/stress.py tests/scratch-geometry.py tests/scratch-instrument.c tests/pinentry-headless.py tests/pinentry-instrument.c tests/test_*.py dwl-$(VERSION)/tests/
 	cp -R config session docs dwl-$(VERSION)/
-	@if [ -d scripts ]; then cp -R scripts dwl-$(VERSION)/; fi
 	cp -R LICENSE* Makefile CHANGELOG.md README.md client.h config.h \
-		config.mk protocols dwl.1 dwl.c ime.h util.h wm-layout.h tag-shift.h drwl.h bar_logic.h swallow.h SWALLOW.md dwl.desktop \
+		config.mk protocols dwl.1 dwl.c startdwl ime.h util.h wm-layout.h tag-shift.h drwl.h bar_logic.h swallow.h SWALLOW.md dwl.desktop \
 		dwl-$(VERSION)
 	tar -caf dwl-$(VERSION).tar.gz dwl-$(VERSION)
 	rm -rf dwl-$(VERSION)
 
 install: dwl
 	mkdir -p "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(MANDIR)/man1" \
-		"$(DESTDIR)$(DATADIR)/wayland-sessions" "$(DESTDIR)$(DATADIR)/dwl"
-	install -m 755 dwl session/bin/* "$(DESTDIR)$(PREFIX)/bin/"
-	@if [ -f scripts/startdwl ]; then install -m 755 scripts/startdwl "$(DESTDIR)$(PREFIX)/bin/startdwl"; fi
+		"$(DESTDIR)$(DATADIR)/wayland-sessions" "$(DESTDIR)$(PREFIX)/share/dwl"
+	install -m 755 dwl startdwl "$(DESTDIR)$(PREFIX)/bin/"
+	install -m 755 session/bin/dwl-session-start "$(DESTDIR)$(PREFIX)/share/dwl/autostart"
+	install -m 644 config/foot.ini session/templates/foot-osc133.fish session/wall.png "$(DESTDIR)$(PREFIX)/share/dwl/"
+	@for f in session/bin/*; do case $$f in */dwl-session|*/dwl-session-start|*/dwl-foot|*/dwl-foot-fish) ;; *) install -m 755 "$$f" "$(DESTDIR)$(PREFIX)/bin/" ;; esac; done
 	install -m 644 dwl.1 "$(DESTDIR)$(MANDIR)/man1/dwl.1"
 	install -m 644 dwl.desktop "$(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop"
-	install -m 644 config/foot.ini session/wall.png "$(DESTDIR)$(DATADIR)/dwl/"
 uninstall:
+	@for f in session/bin/*; do case $$f in */dwl-session|*/dwl-session-start|*/dwl-foot|*/dwl-foot-fish) ;; *) rm -f "$(DESTDIR)$(PREFIX)/bin/$${f##*/}" ;; esac; done
 	rm -f "$(DESTDIR)$(PREFIX)/bin/dwl" "$(DESTDIR)$(PREFIX)/bin/startdwl" \
-		"$(DESTDIR)$(MANDIR)/man1/dwl.1" "$(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop" \
-		"$(DESTDIR)$(DATADIR)/dwl/foot.ini" "$(DESTDIR)$(DATADIR)/dwl/wall.png"
-	@for script in session/bin/*; do rm -f "$(DESTDIR)$(PREFIX)/bin/$${script##*/}"; done
+		"$(DESTDIR)$(PREFIX)/share/dwl/autostart" "$(DESTDIR)$(PREFIX)/share/dwl/foot.ini" \
+		"$(DESTDIR)$(PREFIX)/share/dwl/foot-osc133.fish" "$(DESTDIR)$(PREFIX)/share/dwl/wall.png" \
+		"$(DESTDIR)$(MANDIR)/man1/dwl.1" "$(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop"
 
 .PHONY: all clean test dist install uninstall

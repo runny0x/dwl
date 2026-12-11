@@ -7,6 +7,37 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 class StartDwlTests(unittest.TestCase):
+    def test_installed_prefix_fallback_without_user_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            prefix = base / 'prefix'
+            result = subprocess.run(['make', '-o', 'dwl', 'install', 'PREFIX=' + str(prefix)], cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            tools = base / 'tools'
+            tools.mkdir()
+            dwl = prefix / 'bin/dwl'
+            dwl.write_text('#!/bin/sh\nexport WAYLAND_DISPLAY=wayland-test\nexec /bin/sh -c "$2"\n')
+            dwl.chmod(0o755)
+            shadow = tools / 'dwl'
+            shadow.write_text('#!/bin/sh\necho shadowed >&2; exit 42\n')
+            shadow.chmod(0o755)
+            helper = prefix / 'bin/dmenu-term'
+            helper.write_text('#!/bin/sh\nprintf helper >> "$LOG"\n')
+            helper.chmod(0o755)
+            shadow_helper = tools / 'dmenu-term'
+            shadow_helper.write_text('#!/bin/sh\nprintf shadow >> "$LOG"\n')
+            shadow_helper.chmod(0o755)
+            bus = tools / 'dbus-update-activation-environment'
+            bus.write_text('#!/bin/sh\nprintf fallback > "$LOG"\ndmenu-term\n')
+            bus.chmod(0o755)
+            env = dict(os.environ, HOME=tmp, PATH=str(tools) + ':' + str(prefix/'bin') + ':/usr/bin:/bin', XDG_CONFIG_HOME=str(base/'absent config'), XDG_RUNTIME_DIR=tmp, DBUS_SESSION_BUS_ADDRESS='fake', LOG=str(base/'log'))
+            for k in ('DISPLAY', 'WAYLAND_DISPLAY', 'WAYLAND_SOCKET'):
+                env.pop(k, None)
+            p = subprocess.run(['startdwl'], env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual((base/'log').read_text(), 'fallbackhelper')
+            self.assertFalse((base/'absent config').exists())
+
     def test_refuses_nested_display_and_missing_runtime(self):
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, HOME=tmp, XDG_RUNTIME_DIR=tmp, DISPLAY=':0')
@@ -92,4 +123,7 @@ class StartDwlTests(unittest.TestCase):
             p = subprocess.run([str(ROOT/'startdwl')], env=env, capture_output=True)
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertEqual(p.stdout, b'')
-            self.assertEqual(log.read_text().splitlines(), ['-s', 'exec "${XDG_CONFIG_HOME:-$HOME/.config}/dwl/autostart"', 'wayland', 'dwl'])
+            lines = log.read_text().splitlines()
+            self.assertEqual(lines[0], '-s')
+            self.assertIn('DWL_DEFAULT_AUTOSTART', lines[1])
+            self.assertEqual(lines[2:], ['wayland', 'dwl'])
