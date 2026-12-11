@@ -3169,7 +3169,7 @@ shiftview(const Arg *arg)
 	Arg shifted;
 	if (!selmon)
 		return;
-	shifted.ui = shift_tags(selmon->tagset[selmon->seltags], arg->i, TAGCOUNT);
+	shifted.ui = shift_tags(selmon->tagset[selmon->seltags], arg->i, LENGTH(tags));
 	if (shifted.ui)
 		view(&shifted);
 }
@@ -3181,7 +3181,7 @@ shifttag(const Arg *arg)
 	Arg shifted;
 	if (!sel)
 		return;
-	shifted.ui = shift_tags(sel->tags, arg->i, TAGCOUNT);
+	shifted.ui = shift_tags(sel->tags, arg->i, LENGTH(tags));
 	if (shifted.ui)
 		tag(&shifted);
 }
