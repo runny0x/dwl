@@ -20,6 +20,9 @@ class BindingsTest(unittest.TestCase):
     def test_bar_keyboard_toggle(self):
         self.assertRegex(CONFIG, r'MODKEY\|WLR_MODIFIER_SHIFT\s*,\s*XKB_KEY_backslash\s*,\s*togglebar')
 
+    def test_run_launcher_uses_configurable_picker_wrapper(self):
+        self.assertIn('"wdmenu-run"', CONFIG)
+
     def test_screenshots(self):
         for mode in ('full', 'area', 'save'):
             self.assertIn('maimpick ' + mode, CONFIG)

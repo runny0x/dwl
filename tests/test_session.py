@@ -107,14 +107,34 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.run_script('wdmenu-cheatsheets').returncode, 0)
         self.assertEqual(self.log.read_text().strip(), str(self.home / '.config/cheatsheets/reference.pdf'))
 
-    def test_native_run_and_music_menus(self):
+    def test_opt_in_centered_fuzzy_picker_receives_music_options(self):
+        self.env['DWL_MENU_BACKEND'] = 'fuzzel'
+        self.tool('fuzzel', 'printf "%s\\n" "$@" > "$LOG"; cat >/dev/null; printf "/music/example.flac\\n"')
+        self.tool('cmus-remote', 'exit 0')
+        result = self.run_script('wdmenu-music')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(self.log.exists(), 'fuzzel was not invoked')
+        self.assertEqual(self.log.read_text().splitlines(), ['--dmenu', '--anchor=center', '--match-mode=fzf', '--cache=/dev/null', '-i', '-l', '20', '-p', '🎵 Aggiungi brano >'])
+
+    def test_run_launcher_opt_in_uses_fuzzel_and_executes_selection(self):
+        self.env['DWL_MENU_BACKEND'] = 'fuzzel'
         self.tool('dmenu_path', 'printf "example\\n"')
-        self.tool('wmenu', 'printf "example\\n"')
-        self.tool('setsid', 'printf "%s\\n" "$*" > "$LOG"')
+        self.tool('fuzzel', 'printf "%s\\n" "$@" > "$LOG"; cat >/dev/null; printf "example\\n"')
+        self.tool('setsid', 'printf "%s\\n" "$*" > "$LOG.exec"')
         result = self.run_script('wdmenu-run', '-l', '4')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('example', self.log.read_text())
-        self.log.unlink()
+        self.assertTrue(self.log.exists(), 'fuzzel was not invoked')
+        self.assertEqual(self.log.read_text().splitlines(), ['--dmenu', '--anchor=center', '--match-mode=fzf', '--cache=/dev/null', '-i', '-l', '4'])
+        self.assertIn('example', pathlib.Path(str(self.log) + '.exec').read_text())
+
+    def test_default_run_launcher_uses_wmenu_run(self):
+        self.env.pop('DWL_MENU_BACKEND', None)
+        self.tool('wmenu-run', 'printf "%s\\n" "$@" > "$LOG"')
+        result = self.run_script('wdmenu-run', '-l', '4')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), ['-l', '4'])
+
+    def test_native_music_menu(self):
         self.tool('wmenu', 'printf "/music/example.flac\\n"')
         self.tool('cmus-remote', 'printf "%s\\n" "$*" > "$LOG"')
         self.assertEqual(self.run_script('wdmenu-music').returncode, 0)

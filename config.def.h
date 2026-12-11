@@ -139,7 +139,7 @@ static const char *browsercmd[] = { BROWSER_CMD, NULL };
 static const char *privatecmd[] = { BROWSER_CMD, BROWSER_PRIVATE_FLAG, NULL };
 static const char *termcmd[] = { "kitty", NULL };
 static const char *scratchcmd[] = { "kitty", "--class", "spterm", "--name", "spterm", NULL };
-static const char *menucmd[] = { "wmenu-run", NULL };
+static const char *menucmd[] = { "wdmenu-run", NULL };
 
 static const Key keys[] = {
 	/* modifier                  key                  function          argument */

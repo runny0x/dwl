@@ -4,8 +4,12 @@ MUSIC_DIR="/mnt/MEDIA2/Music"
 # Estrai tutti i brani
 TRACKS=$(find "$MUSIC_DIR" -type f \( -iname "*.mp3" -o -iname "*.flac" -o -iname "*.ogg" \) | sort)
 
-# Selezione fuzzy con dmenu
-SELECTED=$(printf '%s\n' "$TRACKS" | wmenu -i -l 20 -p "🎵 Aggiungi brano >")
+# Explicit opt-in; retain wmenu when no alternate picker is configured.
+if [ "${DWL_MENU_BACKEND:-wmenu}" = fuzzel ]; then
+    SELECTED=$(printf '%s\n' "$TRACKS" | fuzzel --dmenu --anchor=center --match-mode=fzf --cache=/dev/null -i -l 20 -p "🎵 Aggiungi brano >")
+else
+    SELECTED=$(printf '%s\n' "$TRACKS" | wmenu -i -l 20 -p "🎵 Aggiungi brano >")
+fi
 
 if [ -n "$SELECTED" ]; then
     cmus-remote -q "$SELECTED"
