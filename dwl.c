@@ -358,6 +358,8 @@ static void drawbars(void);
 static void focusclient(Client *c, int lift);
 static void focusmon(const Arg *arg);
 static void focusstack(const Arg *arg);
+static void focusfirst(const Arg *arg);
+static void pushstack(const Arg *arg);
 static void shiftview(const Arg *arg);
 static void shifttag(const Arg *arg);
 static Client *focustop(Monitor *m);
@@ -1993,6 +1995,60 @@ focusmon(const Arg *arg)
 		while (!selmon->wlr_output->enabled && i++ < nmons);
 	}
 	focusclient(focustop(selmon), 1);
+}
+
+void
+focusfirst(const Arg *arg)
+{
+	Client *c, *sel = focustop(selmon);
+	if (!sel || (sel->isfullscreen && !client_has_children(sel)))
+		return;
+	wl_list_for_each(c, &clients, link) {
+		if (VISIBLEON(c, selmon)) {
+			focusclient(c, 1);
+			return;
+		}
+	}
+}
+
+/* Move only the layout link; focus order and swallowed links remain intact. */
+static int
+stackmove(Client *sel, Monitor *m, int direction)
+{
+	Client *c, *target = NULL;
+	int index = 0, count = 0, position = -1, destination;
+	if (!sel || !VISIBLEON(sel, m))
+		return 0;
+	wl_list_for_each(c, &clients, link) {
+		if (!VISIBLEON(c, m))
+			continue;
+		if (c == sel)
+			position = count;
+		count++;
+	}
+	if (position < 0 || count < 2)
+		return 0;
+	destination = direction == 0 ? 0 : (position + (direction > 0 ? 1 : -1) + count) % count;
+	if (destination == position)
+		return 0;
+	if (destination) {
+		wl_list_for_each(c, &clients, link) {
+			if (c != sel && VISIBLEON(c, m) && ++index == destination) {
+				target = c;
+				break;
+			}
+		}
+	}
+	wl_list_remove(&sel->link);
+	wl_list_insert(target ? &target->link : &clients, &sel->link);
+	return 1;
+}
+
+void
+pushstack(const Arg *arg)
+{
+	if (stackmove(focustop(selmon), selmon, arg->i))
+		arrange(selmon);
 }
 
 void
