@@ -690,8 +690,8 @@ arrange(Monitor *m)
 
 	wl_list_for_each(c, &clients, link) {
 		if (c->mon == m) {
-			/* Like dwm's showhide(), center the outer rectangle in the
-			 * usable area without changing the client's requested size. */
+			/* Recenter visible floating scratchpads in the usable area;
+			 * resize() limits oversized windows after applying size hints. */
 			if (c->isscratch && c->isfloating && !c->isfullscreen
 					&& !c->swallowedby && VISIBLEON(c, m)) {
 				struct wlr_box geo = c->geom;
@@ -2805,6 +2805,16 @@ resize(Client *c, struct wlr_box geo, int interact)
 	client_set_bounds(c, geo.width, geo.height);
 	c->geom = geo;
 	applybounds(c, bbox);
+	/* Size hints can exceed the usable output.  Enforce the output limit
+	 * after applying them, while retaining room for both borders. */
+	if (c->isscratch && c->isfloating && !c->isfullscreen) {
+		struct wlr_box *area = &c->mon->w;
+		int minimum = 1 + 2 * (int)c->bw;
+		c->geom.width = MIN(c->geom.width, MAX(minimum, area->width));
+		c->geom.height = MIN(c->geom.height, MAX(minimum, area->height));
+		c->geom.x = area->x + (area->width - c->geom.width) / 2;
+		c->geom.y = area->y + (area->height - c->geom.height) / 2;
+	}
 
 	/* Update scene-graph, including borders */
 	wlr_scene_node_set_position(&c->scene->node, c->geom.x, c->geom.y);
@@ -2819,6 +2829,10 @@ resize(Client *c, struct wlr_box geo, int interact)
 
 	client_set_size(c, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);
 	client_get_clip(c, &clip);
+	if (c->isscratch && c->isfloating && !c->isfullscreen) {
+		clip.width = c->geom.width - 2 * (int)c->bw;
+		clip.height = c->geom.height - 2 * (int)c->bw;
+	}
 	wlr_scene_subsurface_tree_set_clip(&c->scene_surface->node, &clip);
 }
 

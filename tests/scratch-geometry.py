@@ -38,12 +38,26 @@ with tempfile.TemporaryDirectory(prefix='dwl-geometry-', dir=os.environ.get('TMP
             text = pathlib.Path(runtime, 'log').read_text()
             rows = re.findall(r'SCRATCH (-?\d+) (-?\d+) (\d+) (\d+) AREA (-?\d+) (-?\d+) (\d+) (\d+)', text)
             assert rows, text
-            assert len(re.findall(r'^COMMIT ', text, re.MULTILINE)) >= 2, text
+            commits = re.findall(r'^COMMIT ', text, re.MULTILINE)
+            assert 2 <= len(commits) < 30, (len(commits), text)
+            assert 'HIDDEN 1' in text and 'SHOWN 1 ' in text, text
             x, y, w, h, ax, ay, aw, ah = map(int, rows[-1])
+            shown = re.findall(r'SHOWN 1 (-?\d+) (-?\d+) (\d+) (\d+)', text)
+            assert tuple(map(int, shown[-1])) == (x, y, w, h), (shown, rows[-1])
+            surfaces = re.findall(r'SURFACE (\d+) (\d+)', text)
+            sw, sh = map(int, surfaces[-1])
+            borders = re.findall(r'^SCRATCH .* BORDER (\d+)$', text, re.MULTILINE)
+            bw = int(borders[-1])
+            assert 0 < sw <= w - 2 * bw and 0 < sh <= h - 2 * bw, (surfaces[-1], rows[-1], bw)
+            if os.environ.get('DWL_TEST_SCALE'):
+                assert aw == 640, (aw, text)
+            assert ax <= x and x + w <= ax + aw, (x, y, w, h, ax, ay, aw, ah)
+            assert ay <= y and y + h <= ay + ah, (x, y, w, h, ax, ay, aw, ah)
             assert abs(2 * (x - ax) + w - aw) <= 1, (x, y, w, h, ax, ay, aw, ah)
             assert abs(2 * (y - ay) + h - ah) <= 1, (x, y, w, h, ax, ay, aw, ah)
             initial = tuple(map(int, rows[0]))
-            assert (w, h) == initial[2:4], (initial, rows[-1])
+            if initial[2] <= aw and initial[3] <= ah:
+                assert (w, h) == initial[2:4], (initial, rows[-1])
             print('scratch geometry after map and later commit:', rows[-1])
         finally:
             if client and client.poll() is None:

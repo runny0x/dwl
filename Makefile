@@ -93,6 +93,7 @@ scratch-geometry-test: tests/scratch-instrument
 	python3 tests/scratch-geometry.py
 	DWL_TEST_SIZE=800x500 python3 tests/scratch-geometry.py
 	DWL_TEST_SIZE=4000x3000 python3 tests/scratch-geometry.py
+	DWL_TEST_SCALE=2 DWL_TEST_SIZE=4000x3000 python3 tests/scratch-geometry.py
 
 .PHONY: sanitizer-build sanitizer-stress scratch-geometry-test
 
