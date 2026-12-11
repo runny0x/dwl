@@ -20,10 +20,6 @@ When the selected monitor closes, `closemon` now traverses the monitor list
 and selects an enabled remaining monitor. A regression test reproduces the
 case where a disabled monitor precedes an enabled one.
 
-## Open follow-up
+## Monitor removal follow-up
 
-`closemon` floating-client repositioning runs before checking `c->mon == m`,
-so clients on unrelated monitors may be moved. This path needs a reproducible
-multi-output regression test and targeted fix. Monitor removal
-and disable ordering and swallowed clients across monitor moves need further
-integration testing.
+Floating-client repositioning now checks that the client belongs to the removed output; a no-selected-monitor guard avoids a null dereference during a pointer move. `tests/monitor.c` simulates both cases. Physical monitor hotplug and live seat switching have not been tested.

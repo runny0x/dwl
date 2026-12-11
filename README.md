@@ -8,6 +8,8 @@ An experimental, opt-in migration of a customized dwm/X11 desktop to dwl, a wlro
 - [Feature-by-feature parity and remaining work](docs/feature-parity.md)
 - [Opt-in session, scripts and limitations](session/README.md)
 - [Original dwm audit and complete bindings](docs/dwm-source-audit.md); [X11 session audit](docs/x11-session-audit.md)
+- [Current hardware and safe TTY recovery](docs/native-test-hardware.md); [native acceptance checklist](docs/native-test-checklist.md)
+- [C lifecycle review](docs/c-lifecycle-review.md); [sanitizer stress test](docs/sanitizer-stress.md)
 - [dwl manual](dwl.1) (`man ./dwl.1`)
 
 ## Revision and scope

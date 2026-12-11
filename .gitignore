@@ -5,3 +5,5 @@ dwl
 .ccls-cache
 config.h
 tests/dwl-headless
+tests/dwl-sanitizer
+.trial/
