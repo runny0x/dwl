@@ -38,6 +38,7 @@ static const Layout layouts[] = {
 	{ "[@]",      spiral },
 	{ "[\\]",      dwindle },
 	{ "|M|",      centeredmaster },
+	{ ">M>",      centeredfloatingmaster },
 };
 
 /* monitors */
@@ -159,6 +160,7 @@ static const Key keys[] = {
 	{ MODKEY,                    XKB_KEY_y,           setlayout,        {.v = &layouts[5]} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_y,           setlayout,        {.v = &layouts[6]} },
 	{ MODKEY,                    XKB_KEY_i,           setlayout,        {.v = &layouts[7]} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_i,           setlayout,        {.v = &layouts[8]} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_f,           setlayout,        {.v = &layouts[1]} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_u,           setlayout,        {.v = &layouts[2]} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_space,       togglefloating,   {0} },

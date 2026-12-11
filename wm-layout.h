@@ -116,6 +116,34 @@ wm_centered(struct wm_box a, struct wm_gaps g, int n, int nmaster, float mfact, 
 		w, base + (index < extra)};
 }
 
+/* Floating master row over a full-width stack row. */
+static struct wm_box
+wm_centeredfloating(struct wm_box a, struct wm_gaps g, int n, int nmaster, float mfact, int i)
+{
+	int masters = n < nmaster ? n : nmaster, stacks = n - masters;
+	int mx = a.x + g.ov, my = a.y + g.oh, mh = a.height - 2 * g.oh;
+	int mw = a.width - 2 * g.ov - g.iv * (n - 1);
+	int sw = a.width - 2 * g.ov - g.iv * (stacks - 1);
+	int count, index, available, gap, base, extra;
+	if (masters && stacks) {
+		mw = a.width > a.height ? (int)(a.width * mfact - g.iv * .8f * (masters - 1))
+			: (int)(a.width * .9f - g.iv * .8f * (masters - 1));
+		mh = a.width > a.height ? (int)(a.height * .9f - 2 * g.oh) : (int)(a.height * mfact);
+		mx = a.x + (a.width - mw) / 2;
+		my = a.y + (a.height - mh) / 2;
+	}
+	if (i < masters) {
+		count = masters; index = i; available = mw;
+		gap = masters && stacks ? (int)(g.iv * .8f) : g.iv;
+	} else {
+		count = stacks; index = i - masters; available = sw;
+		mx = a.x + g.ov; my = a.y + g.oh; mh = a.height - 2 * g.oh; gap = g.iv;
+	}
+	base = available / count; extra = available % count;
+	return (struct wm_box){mx + index * (base + gap) + (index < extra ? index : extra),
+		my, base + (index < extra), mh};
+}
+
 /* Adapted from the configured dwm vanitygaps Fibonacci layout. */
 static struct wm_box
 wm_fibonacci(struct wm_box a, struct wm_gaps g, int n, float mfact,

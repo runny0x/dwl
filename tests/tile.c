@@ -37,6 +37,10 @@ int main(void)
 	assert(b.x == 763 && b.y == 10 && b.width == 207 && b.height == 780);
 	b = wm_centered(area, (struct wm_gaps){10,30,20,10}, 3, 1, .55f, 2);
 	assert(b.x == 30 && b.y == 10 && b.width == 207 && b.height == 780);
+	b = wm_centeredfloating(area, (struct wm_gaps){10,30,20,10}, 3, 1, .55f, 0);
+	assert(b.x == 225 && b.y == 50 && b.width == 550 && b.height == 700);
+	b = wm_centeredfloating(area, (struct wm_gaps){10,30,20,10}, 3, 1, .55f, 1);
+	assert(b.x == 30 && b.y == 10 && b.width == 465 && b.height == 780);
 	assert(!wm_client_visible(1, 0, 0, 1, 2));
 	assert(wm_client_visible(1, 1, 0, 1, 2));
 	assert(!wm_client_visible(1, 0, 1, 1, 1));

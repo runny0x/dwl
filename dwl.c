@@ -270,6 +270,7 @@ static void deck(Monitor *m);
 static void spiral(Monitor *m);
 static void dwindle(Monitor *m);
 static void centeredmaster(Monitor *m);
+static void centeredfloatingmaster(Monitor *m);
 static void layoutrows(Monitor *m, int mode);
 static void arrangelayer(Monitor *m, struct wl_list *list,
 		struct wlr_box *usable_area, int exclusive);
@@ -2975,6 +2976,12 @@ centeredmaster(Monitor *m)
 }
 
 void
+centeredfloatingmaster(Monitor *m)
+{
+	layoutrows(m, 6);
+}
+
+void
 layoutrows(Monitor *m, int mode)
 {
 	int i, n = 0;
@@ -2995,6 +3002,7 @@ layoutrows(Monitor *m, int mode)
 			continue;
 		b = mode == 1 ? wm_bstack(area, gaps, n, m->nmaster, m->mfact, i)
 			: mode == 2 ? wm_deck(area, gaps, n, m->nmaster, m->mfact, i)
+			: mode == 6 ? wm_centeredfloating(area, gaps, n, m->nmaster, m->mfact, i)
 			: mode == 5 ? wm_centered(area, gaps, n, m->nmaster, m->mfact, i)
 			: mode >= 3 ? wm_fibonacci(area, gaps, n, m->mfact, i, mode == 4, c->bw)
 			: wm_tile(area, gaps, n, m->nmaster, m->mfact, i);
