@@ -4,6 +4,34 @@
 #include <assert.h>
 
 static void
+check_closemon_selects_enabled(void)
+{
+	Monitor removed = {0}, disabled = {0}, enabled = {0};
+	struct wlr_output off = {0}, on = {.enabled = true};
+	struct wlr_scene_buffer offbar = {0}, onbar = {0};
+	struct fcft_font font = {0};
+	Drwl drawing = {.font = &font};
+	struct wlr_seat fake_seat = {0};
+
+	wl_list_init(&mons);
+	wl_list_init(&clients);
+	wl_list_init(&fstack);
+	disabled.wlr_output = &off;
+	enabled.wlr_output = &on;
+	disabled.scene_buffer = &offbar;
+	enabled.scene_buffer = &onbar;
+	disabled.drw = enabled.drw = &drawing;
+	wl_list_insert(mons.prev, &disabled.link);
+	wl_list_insert(mons.prev, &enabled.link);
+	selmon = &removed;
+	seat = &fake_seat;
+	locked = 1;
+	closemon(&removed);
+	assert(selmon == &enabled);
+	locked = 0;
+}
+
+static void
 check_binding(uint32_t mod, xkb_keysym_t sym, void (*func)(const Arg *), int value)
 {
 	size_t i;
@@ -71,6 +99,7 @@ main(void)
 	assert(!stackmove(NULL, &mon, 1));
 	assert(term.swallowedby == &b && b.swallowing == &term);
 	assert(wl_list_length(&clients) == 6 && wl_list_length(&fstack) == 6);
+	check_closemon_selects_enabled();
 	puts("stack navigation tests passed");
 	return 0;
 }

@@ -1193,16 +1193,15 @@ closemon(Monitor *m)
 	/* update selmon if needed and
 	 * move closed monitor's clients to the focused one */
 	Client *c;
-	int i = 0, nmons = wl_list_length(&mons);
-	if (!nmons) {
+	Monitor *candidate;
+	if (m == selmon) {
 		selmon = NULL;
-	} else if (m == selmon) {
-		do /* don't switch to disabled mons */
-			selmon = wl_container_of(mons.next, selmon, link);
-		while (!selmon->wlr_output->enabled && i++ < nmons);
-
-		if (!selmon->wlr_output->enabled)
-			selmon = NULL;
+		wl_list_for_each(candidate, &mons, link) {
+			if (candidate != m && candidate->wlr_output->enabled) {
+				selmon = candidate;
+				break;
+			}
+		}
 	}
 
 	wl_list_for_each(c, &clients, link) {
