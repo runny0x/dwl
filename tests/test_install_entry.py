@@ -28,6 +28,7 @@ class InstallEntryTests(unittest.TestCase):
                 self.assertEqual((prefix / name).read_bytes(), source.read_bytes(), name)
             self.assertEqual(stat.S_IMODE((prefix / 'share/dwl/autostart').stat().st_mode), 0o755)
             self.assertEqual(stat.S_IMODE((prefix / 'share/dwl/wall.png').stat().st_mode), 0o644)
+            self.assertIn('Exec=startdwl\n', (prefix / 'share/wayland-sessions/dwl.desktop').read_text())
             subprocess.run(args + ['uninstall'], check=True, capture_output=True)
             for name in files:
                 self.assertFalse((prefix / name).exists(), name)
@@ -44,6 +45,14 @@ class InstallEntryTests(unittest.TestCase):
             log = base / 'log'
             env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(base / 'config'), PATH=str(tools) + ':/usr/bin:/bin', LOG=str(log))
             subprocess.run([str(base / 'usr/share/dwl/autostart')], cwd=base, env=env, check=True, capture_output=True)
+            self.assertEqual(log.read_text().splitlines(), ['-i', str(base / 'usr/share/dwl/wall.png'), '-m', 'fill'])
+            copied = base / 'config/dwl/autostart'
+            copied.parent.mkdir(parents=True)
+            copied.write_bytes((base / 'usr/share/dwl/autostart').read_bytes())
+            copied.chmod(0o755)
+            env['DWL_DEFAULT_WALLPAPER'] = str(base / 'usr/share/dwl/wall.png')
+            log.unlink()
+            subprocess.run([str(copied)], cwd=base, env=env, check=True, capture_output=True)
             self.assertEqual(log.read_text().splitlines(), ['-i', str(base / 'usr/share/dwl/wall.png'), '-m', 'fill'])
             override = base / 'config/wallpapers/wall'
             override.parent.mkdir(parents=True)
