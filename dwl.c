@@ -3194,7 +3194,7 @@ togglesticky(const Arg *arg)
 		return;
 	c->issticky = !c->issticky;
 	arrange(selmon);
-	printstatus();
+	drawbars();
 }
 
 void
@@ -3216,7 +3216,7 @@ togglescratch(const Arg *arg)
 			arrange(selmon);
 			focusclient(c, 1);
 		}
-		printstatus();
+		drawbars();
 		return;
 	}
 	spawn(arg);
