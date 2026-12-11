@@ -2,6 +2,9 @@
 # The installed wrapper and its config move together; support running in-tree too.
 set -eu
 bindir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+case $bindir in
+    *:*) echo 'dwl-foot: colon in launcher path is unsupported' >&2; exit 1 ;;
+esac
 if [ -f "$bindir/../share/dwl/foot.ini" ]; then
     config=$bindir/../share/dwl/foot.ini
 elif [ -f "$bindir/../../config/foot.ini" ]; then
@@ -11,4 +14,6 @@ else
     exit 1
 fi
 configdir=$(CDPATH= cd -- "$(dirname -- "$config")" && pwd -P)
+PATH="$bindir:$PATH"
+export PATH
 exec foot --config "$configdir/foot.ini" "$@"
