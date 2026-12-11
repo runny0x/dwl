@@ -83,6 +83,7 @@
 #include "util.h"
 #include "wm-layout.h"
 #include "drwl.h"
+#include "bar_logic.h"
 
 /* macros */
 #define CLEANMASK(mask)         (mask & ~WLR_MODIFIER_CAPS)
@@ -93,7 +94,7 @@
 #define TEXTW(mon, text)        (drwl_font_getwidth(mon->drw, text) + mon->lrpad)
 
 /* enums */
-enum { SchemeNorm, SchemeSel, SchemeUrg }; /* color schemes */
+enum { SchemeNorm, SchemeSel, SchemeUrg, SchemeTitle }; /* color schemes */
 enum { CurNormal, CurPressed, CurMove, CurResize }; /* cursor */
 enum { XDGShell, LayerShell, X11 }; /* client types */
 enum { LyrBg, LyrBottom, LyrTile, LyrFloat, LyrTop, LyrFS, LyrUnmanaged, LyrOverlay,
@@ -402,7 +403,9 @@ static void setsel(struct wl_listener *listener, void *data);
 static void setup(void);
 static void spawn(const Arg *arg);
 static void startdrag(struct wl_listener *listener, void *data);
-static int statusin(int fd, unsigned int mask, void *data);
+static int clocktick(void *data);
+static unsigned int baroccupied(Monitor *m);
+static int barhit(Monitor *m, double x);
 static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
 static void tile(Monitor *m);
@@ -486,7 +489,7 @@ static int enablegaps = 1, smartgaps = 0;
 static int consumed[KEY_MAX + 1];
 
 static char stext[256];
-static struct wl_event_source *status_event_source;
+static struct wl_event_source *clock_event_source;
 
 static const struct wlr_buffer_impl buffer_impl = {
     .destroy = bufdestroy,
@@ -731,6 +734,9 @@ axisnotify(struct wl_listener *listener, void *data)
 	const Axis *a;
 	unsigned int adir;
 	struct wlr_keyboard *keyboard;
+	struct wlr_scene_node *node;
+	Monitor *m;
+	Arg arg;
 	uint32_t mods;
 
 	wlr_idle_notifier_v1_notify_activity(idle_notifier, seat);
@@ -741,6 +747,23 @@ axisnotify(struct wl_listener *listener, void *data)
 		adir = event->delta > 0 ? AxisRight : AxisLeft;
 	keyboard = wlr_seat_get_keyboard(seat);
 	mods = keyboard ? wlr_keyboard_get_modifiers(keyboard) : 0;
+	if (!locked && !exclusive_focus && !CLEANMASK(mods) && event->delta &&
+			event->orientation == WL_POINTER_AXIS_VERTICAL_SCROLL &&
+			(m = xytomon(cursor->x, cursor->y)) &&
+			(node = wlr_scene_node_at(&scene->tree.node, cursor->x, cursor->y, NULL, NULL)) &&
+			node == &m->scene_buffer->node) {
+		selmon = m;
+		if (barhit(m, (cursor->x - m->m.x) * m->wlr_output->scale) >= 0) {
+			arg.ui = bar_shift(m->tagset[m->seltags], event->delta > 0 ? 1 : -1, LENGTH(tags));
+			view(&arg);
+		} else {
+			const char *up[] = {"wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "3%+", NULL};
+			const char *down[] = {"wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "3%-", NULL};
+			arg.v = event->delta > 0 ? down : up;
+			spawn(&arg);
+		}
+		return;
+	}
 	for (a = axes; a < END(axes); a++) {
 		if (CLEANMASK(mods) == CLEANMASK(a->mod) && adir == a->dir && a->func) {
 			a->func(&a->arg);
@@ -752,6 +775,27 @@ axisnotify(struct wl_listener *listener, void *data)
 	wlr_seat_pointer_notify_axis(seat,
 			event->time_msec, event->orientation, event->delta,
 			event->delta_discrete, event->source, event->relative_direction);
+}
+
+unsigned int
+baroccupied(Monitor *m)
+{
+	unsigned int occupied = 0;
+	Client *c;
+	wl_list_for_each(c, &clients, link)
+		if (c->mon == m)
+			occupied |= c->tags;
+	return occupied;
+}
+
+int
+barhit(Monitor *m, double x)
+{
+	int widths[LENGTH(tags)];
+	unsigned int i;
+	for (i = 0; i < LENGTH(tags); i++)
+		widths[i] = TEXTW(m, tags[i]);
+	return bar_tag_at(x, widths, LENGTH(tags), baroccupied(m), m->tagset[m->seltags]);
 }
 
 bool
@@ -835,13 +879,14 @@ bufrelease(struct wl_listener *listener, void *data)
 void
 buttonpress(struct wl_listener *listener, void *data)
 {
-	unsigned int i = 0, x = 0;
+	unsigned int i, x = 0;
+	int hit;
 	double cx;
 	unsigned int click;
 	struct wlr_pointer_button_event *event = data;
 	struct wlr_keyboard *keyboard;
 	struct wlr_scene_node *node;
-	struct wlr_scene_buffer *buffer;
+
 	uint32_t mods;
 	Arg arg = {0};
 	Client *c = NULL;
@@ -866,16 +911,16 @@ buttonpress(struct wl_listener *listener, void *data)
 		if (locked)
 			break;
 
-		if (!c && !exclusive_focus &&
-			(node = wlr_scene_node_at(&layers[LyrBottom]->node, cursor->x, cursor->y, NULL, NULL)) &&
-			(buffer = wlr_scene_buffer_from_node(node)) && buffer == selmon->scene_buffer) {
+		if (!c && !exclusive_focus && selmon &&
+			(node = wlr_scene_node_at(&scene->tree.node, cursor->x, cursor->y, NULL, NULL)) &&
+			node == &selmon->scene_buffer->node) {
 			cx = (cursor->x - selmon->m.x) * selmon->wlr_output->scale;
-			do
-				x += TEXTW(selmon, tags[i]);
-			while (cx >= x && ++i < LENGTH(tags));
-			if (i < LENGTH(tags)) {
+			for (i = 0; i < LENGTH(tags); i++)
+				if (bar_tag_visible(baroccupied(selmon), selmon->tagset[selmon->seltags], i))
+					x += TEXTW(selmon, tags[i]);
+			if ((hit = barhit(selmon, cx)) >= 0) {
 				click = ClkTagBar;
-				arg.ui = 1 << i;
+				arg.ui = 1u << hit;
 			} else if (cx < x + TEXTW(selmon, selmon->ltsymbol))
 				click = ClkLtSymbol;
 			else if (cx > selmon->b.width - (TEXTW(selmon, stext) - selmon->lrpad + 2)) {
@@ -1740,13 +1785,11 @@ drawbar(Monitor *m)
 	x = 0;
 	c = focustop(m);
 	for (i = 0; i < LENGTH(tags); i++) {
+		if (!bar_tag_visible(occ, m->tagset[m->seltags], i))
+			continue;
 		w = TEXTW(m, tags[i]);
 		drwl_setscheme(m->drw, colors[m->tagset[m->seltags] & 1 << i ? SchemeSel : SchemeNorm]);
 		drwl_text(m->drw, x, 0, w, m->b.height, m->lrpad / 2, tags[i], urg & 1 << i);
-		if (occ & 1 << i)
-			drwl_rect(m->drw, x + boxs, boxs, boxw, boxw,
-				m == selmon && c && c->tags & 1 << i,
-				urg & 1 << i);
 		x += w;
 	}
 	w = TEXTW(m, m->ltsymbol);
@@ -1755,7 +1798,7 @@ drawbar(Monitor *m)
 
 	if ((w = m->b.width - tw - x) > m->b.height) {
 		if (c) {
-			drwl_setscheme(m->drw, colors[m == selmon ? SchemeSel : SchemeNorm]);
+			drwl_setscheme(m->drw, colors[m == selmon ? SchemeTitle : SchemeNorm]);
 			drwl_text(m->drw, x, 0, w, m->b.height, m->lrpad / 2, client_get_title(c), 0);
 			if (c && c->isfloating)
 				drwl_rect(m->drw, x + boxs, boxs, boxw, boxw, 0, 0);
@@ -3055,10 +3098,10 @@ setup(void)
 	if (!drwl_init())
 		die("failed to initialize fcft");
 
-	status_event_source = wl_event_loop_add_fd(wl_display_get_event_loop(dpy),
-		STDIN_FILENO, WL_EVENT_READABLE, statusin, NULL);
-	if (!status_event_source)
-		die("failed to register status input fd");
+	clock_event_source = wl_event_loop_add_timer(wl_display_get_event_loop(dpy), clocktick, NULL);
+	if (!clock_event_source)
+		die("failed to register clock timer");
+	clocktick(NULL);
 
 	/* Make sure XWayland clients don't connect to the parent X server,
 	 * e.g when running in the x11 backend or the wayland backend and the
@@ -3105,33 +3148,14 @@ startdrag(struct wl_listener *listener, void *data)
 }
 
 int
-statusin(int fd, unsigned int mask, void *data)
+clocktick(void *data)
 {
-	char status[256];
-	ssize_t n;
-
-	if (mask & WL_EVENT_ERROR)
-		die("status in event error");
-
-	n = read(fd, status, sizeof(status) - 1);
-	if (n < 0) {
-		if (errno == EAGAIN || errno == EWOULDBLOCK)
-			return 0;
-		die("read:");
-	}
-
-	status[n] = '\0';
-	status[strcspn(status, "\n")] = '\0';
-
-	strncpy(stext, status, sizeof(stext) - 1);
-	stext[sizeof(stext) - 1] = '\0';
+	time_t now = time(NULL);
+	struct tm tm;
+	if (localtime_r(&now, &tm))
+		strftime(stext, sizeof(stext), " %d/%m %R  ", &tm);
 	drawbars();
-
-	if (mask & WL_EVENT_HANGUP) {
-		wl_event_source_remove(status_event_source);
-		status_event_source = NULL;
-	}
-
+	wl_event_source_timer_update(clock_event_source, 1000);
 	return 0;
 }
 
