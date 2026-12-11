@@ -1,23 +1,25 @@
 # Build, installation, trial and rollback
 
-These instructions apply to assessed source `5828421`, upstream base `98bea2c27f99c549023fb394bfd983a439d8ccb9`, and must be rechecked after the bar merge. They do not alter your running X11 session. Read [session/README.md](../session/README.md) for precise launcher and script semantics and [feature parity](feature-parity.md) before deciding to switch.
+These instructions assess integrated source `6678ad9`, upstream base `98bea2c27f99c549023fb394bfd983a439d8ccb9`; recheck for later revisions. They do not alter your running X11 session. Read [session/README.md](../session/README.md) for precise launcher and script semantics and [feature parity](feature-parity.md) before deciding to switch.
 
 ## Dependencies
 
-Install compiler and development headers, `make`, `pkg-config`, `wayland-scanner`, `wayland-protocols`, Wayland server, libinput, xkbcommon and wlroots **0.20**, built with the required libinput/backend support. The Makefile asks for `wayland-server xkbcommon libinput` and `wlroots-0.20`; it generates headers from the installed protocol XML and the bundled XML. Local wlroots was 0.20.2; this is an observed version, not a guarantee for other hosts. Protocol XML must include staging ext-image-copy-capture and cursor-shape. Package names vary by distribution. Inspect with:
+Install compiler and development headers, `make`, `pkg-config`, `wayland-scanner`, `wayland-protocols`, Wayland server, libinput, xkbcommon and wlroots **0.20**, built with the required libinput/backend support. The Makefile asks for `wayland-server xkbcommon libinput pixman-1 fcft` and `wlroots-0.20`; it generates headers from the installed protocol XML and the bundled XML. Local wlroots was 0.20.2; this is an observed version, not a guarantee for other hosts. Protocol XML must include staging ext-image-copy-capture and cursor-shape. Package names vary by distribution. Inspect with:
 
 ```sh
-pkg-config --modversion wlroots-0.20 wayland-server xkbcommon libinput wayland-protocols
+pkg-config --modversion wlroots-0.20 wayland-server xkbcommon libinput pixman-1 fcft tllist wayland-protocols
 pkg-config --variable=wayland_scanner wayland-scanner
 ```
 
 This source's `config.mk` **enables XWayland** (`XWAYLAND=-DXWAYLAND`, `XLIBS=xcb xcb-icccm`): install their development packages, a wlroots build with XWayland support and the **Xwayland executable at runtime**. To build without it explicitly override both variables: `make XWAYLAND= XLIBS=`. A disabled or missing Xwayland prevents X11-only clients; compiling support alone does not establish that it starts or that clipboard bridging works.
 
-The separate bar work based on PR 692 adds **fcft** and **pixman-1** to the Makefile's pkg-config dependencies. The locally installed fcft 3.3.3 declares **tllist >= 1.0.1** as a private dependency; install tllist development files when building fcft or when your distribution's static/development dependency resolution requires them. It is not listed as a direct bar Makefile dependency. Runtime/transitive dependencies depend on packaging. Its fonts include monospace and Noto Color Emoji, and status volume control needs `wpctl`. Verify the merged Makefile and font availability; don't assume an unmerged bar exists or that the unmerged branch's XWayland defaults apply after merge.
+The integrated bar requires **fcft** and **pixman-1** through pkg-config. On this host fcft 3.3.3 declares **tllist >= 1.0.1** privately, but its `tllist.pc` is missing: even ordinary `pkg-config --cflags/--libs fcft` fails, so install the matching tllist development/pkg-config files (packaging varies). Do not fabricate metadata or assume static linking is required to encounter this. The fonts include monospace and Noto Color Emoji; bar volume control uses `wpctl`. Check fonts and dependencies on the target.
 
 Runtime depends on choices: seatd/libseat or a working logind-compatible seat backend (e.g. elogind), accessible GPU/DRM and input devices, private `XDG_RUNTIME_DIR`, D-Bus (`dbus-run-session` when needed), kitty and wmenu for configured commands. Scripts additionally use grim, slurp, wl-clipboard, wmenu, pass/pass-otp and GPG as relevant; swaybg is optional. Other helpers use fd, kitty/micro, yazi, zathura, cmus-remote, dmenu_path/stest, sudo, wpctl and other programs as described in [session docs](../session/README.md). Install only the desired integrations and their providers. X11 `slstatus` does not automatically feed a Wayland bar.
 
 ## Build and stage
+
+**Observed blocker at `6678ad9`:** `make test` passed the three C test executables and 19 Python tests (one skipped), but ordinary `make` failed on this host. Besides missing `tllist.pc`, `dwl.c` uses undeclared `TAGCOUNT` in `shiftview` and `shifttag`. Installing dependencies alone therefore does not fix this snapshot; an implementation fix and successful combined build are needed before staging. The isolated bar branch was built and headless foot worked; neither proves this snapshot builds or a target desktop session. The user reports that a later integrated build succeeded warning-free using a scratch-only dynamic fcft `tllist.pc` metadata workaround; three C tests and 19 Python tests passed, and combined headless dwl with real foot exited 0 (as did the compositor). Its revision was not supplied, Xwayland was unavailable, and no interactive behavior was tested. Install the real dependency rather than relying on scratch metadata for deployment.
 
 From the intended checkout (not a concurrently edited worktree):
 
@@ -57,8 +59,8 @@ Run on each real desktop/laptop target, with an alternate VT and X11 recovery av
 - Seat, D-Bus, GPU, session start/exit/relogin, cleanup and native client launch; verify non-systemd machine separately. Check Wayland connector, 2560×1440/refresh if supported, scaling, monitor hotplug and fullscreen; check NVIDIA modeset where applicable.
 - Verify `us`/`altgr-intl`, physical Super remap and all key/mouse bindings against the [audit](dwm-source-audit.md), including keyboard-layout-dependent symbols. Test nine tags, combined tags, previous/all views, multiple monitors, zoom, focus, fullscreen, floating, sticky and scratchpad across tag/monitor transitions. Compare each layout, geometry, gap and smart-gap setting to dwm.
 - Exercise Gimp and kitty rules using native app IDs and XWayland classes; test terminal-child swallowing, focus, stacking and fullscreen. Test XWayland startup, X11 clients, bidirectional clipboard and mixed native/X11 copy/paste.
-- Verify actual bar after integration: tags incl. vacant/urgent, layout, title, clock/status, all clicks, tag scrolling, title/status volume scrolling, root toggle, multi-output and fullscreen. Check font fallback and screen scaling. Record all discrepancies.
-- Screenshots full, area, cancel, save, collision and multiple monitors; PNG MIME and native/X11 clipboard. Test OTP cancellation and secrecy, clipboard history/lifetime; notes, cheatsheets, directories, music and launchers. `passmenu`/bemoji are not ported. For power menus test only up to cancellation/negative confirmation; never actually shut down, reboot or kill a process during these checks.
+- Verify the integrated bar: tags incl. vacant/urgent, layout, title, clock/status, all clicks, tag scrolling, title/status volume scrolling, root toggle, multi-output and fullscreen. Check font fallback and screen scaling. Record all discrepancies.
+- Screenshots full, area, cancel, save, collision and multiple monitors; PNG MIME and native/X11 clipboard. Test OTP cancellation and secrecy, clipboard history/lifetime; notes, cheatsheets, directories, music and launchers. Test the `passmenu` and `bemoji` wrappers and their installed backends; passmenu typing is unsupported. For power menus test only up to cancellation/negative confirmation; never actually shut down, reboot or kill a process during these checks.
 - Wallpaper crop, absence of unintended blanking, audio/brightness, KDE Connect, GPG, notifications/polkit if needed and portal sharing/stop. Check cleanup and absence of duplicate daemons after exit.
 
 ## Rollback
