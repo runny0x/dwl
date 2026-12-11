@@ -17,6 +17,25 @@ The integrated bar requires **fcft** and **pixman-1** through pkg-config. On thi
 
 Runtime depends on choices: seatd/libseat or a working logind-compatible seat backend (e.g. elogind), accessible GPU/DRM and input devices, private `XDG_RUNTIME_DIR`, D-Bus (`dbus-run-session` when needed), kitty and wmenu for configured commands. Scripts additionally use grim, slurp, wl-clipboard, wmenu, pass/pass-otp and GPG as relevant; swaybg is optional. Other helpers use fd, kitty/micro, yazi, zathura, cmus-remote, dmenu_path/stest, sudo, wpctl and other programs as described in [session docs](../session/README.md). Install only the desired integrations and their providers. X11 `slstatus` does not automatically feed a Wayland bar.
 
+## Arch Linux package prerequisites
+
+These are manual, privileged operations: review them and the package-manager transaction before accepting. They have not been run by this project. On the audited Arch host, the configured package databases listed the packages below; no database refresh or system upgrade is performed by these commands. On a stale rolling-release system, resolve repository synchronization according to the distribution's guidance before installing; avoid unsupported partial upgrades. No graphics driver is replaced intentionally, but always check pacman's proposed transaction.
+
+```sh
+# Minimum missing build dependency on the audited host
+sudo pacman -S --needed tllist
+# X11 application compatibility and core Wayland test helpers
+sudo pacman -S --needed xorg-xwayland wmenu grim slurp wl-clipboard swaybg
+# Optional screen sharing and Fuzzel launcher (configuration still required)
+sudo pacman -S --needed xdg-desktop-portal xdg-desktop-portal-wlr fuzzel
+```
+
+For a clean Arch install, the additional build packages include `base-devel`, `pkgconf`, `wlroots0.20`, `wayland`, `wayland-protocols`, `libinput`, `libxkbcommon`, `pixman`, `fcft`, `tllist`, `xcb-util-wm`, `git` and `python`. Install a suitable terminal (configured default: kitty), font packages, a D-Bus implementation, a seat provider and the appropriate distribution Mesa stack for the actual GPU. Versions observed locally include wlroots 0.20.2-1, fcft 3.3.3-1, tllist 1.1.0-2 and wayland-protocols 1.50-1; a rolling distribution is not an immutable lockfile. Verify with `pkg-config --cflags --libs fcft wlroots-0.20` before `make`. The compiler and `wayland-scanner` are needed as well. XWayland is optional to the compositor build but required for X11-only applications.
+
+## Artix and Gentoo
+
+Artix package availability and exact version matching depend on enabled repositories. Check `pacman -Si wlroots0.20 fcft tllist` and install the equivalents from your enabled repositories with explicit approval; do not assume Arch repository binaries are suitable for Artix. Configure one supported seat backend and D-Bus through the chosen init system. Gentoo users should consult current distribution packages and USE flags for wlroots 0.20, Wayland, XWayland, libseat and the selected seat backend. Neither distribution has been exercised by this project; do not treat these notes as a tested package recipe.
+
 ## Build and stage
 
 **Build evidence:** the combined source built and passed tests with wlroots 0.20.2 and genuine tllist package metadata supplied separately because the host lacked the development metadata. Install the real tllist development dependency for normal builds. A real foot client and both native and Xwayland clients ran headlessly with clean shutdown. These tests do not establish interactive or hardware-session parity.
