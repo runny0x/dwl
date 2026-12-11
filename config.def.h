@@ -29,8 +29,11 @@ static char *tags[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9" };
 static int log_level = WLR_ERROR;
 
 static const Rule rules[] = {
-	/* app_id             title       tags mask     isfloating   monitor */
-	{ "Gimp",             NULL,       1 << 8,       0,           -1 },
+	/* app_id             title       tags mask     isfloating   monitor  isterm noswallow */
+	{ "kitty",            NULL,       0,            0,           -1,      1,     0 },
+	{ "spterm",           NULL,       0,            1,           -1,      1,     0 },
+	{ "Gimp",             NULL,       1 << 8,       0,           -1,      0,     0 },
+	{ NULL, "Event Tester",           0,            0,           -1,      0,     1 },
     /* default/example rule: can be changed but cannot be eliminated; at least one rule must exist */
 };
 

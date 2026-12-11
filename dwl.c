@@ -84,10 +84,11 @@
 #include "wm-layout.h"
 #include "drwl.h"
 #include "bar_logic.h"
+#include "swallow.h"
 
 /* macros */
 #define CLEANMASK(mask)         (mask & ~WLR_MODIFIER_CAPS)
-#define VISIBLEON(C, M)         ((M) && (C)->mon == (M) && wm_client_visible((C)->isscratch, (C)->scratchshown, (C)->issticky, (C)->tags, (M)->tagset[(M)->seltags]))
+#define VISIBLEON(C, M)         ((M) && !(C)->swallowedby && (C)->mon == (M) && wm_client_visible((C)->isscratch, (C)->scratchshown, (C)->issticky, (C)->tags, (M)->tagset[(M)->seltags]))
 #define TAGMASK                 ((1u << LENGTH(tags)) - 1)
 #define LISTEN(E, L, H)         wl_signal_add((E), ((L)->notify = (H), (L)))
 #define LISTEN_STATIC(E, H)     do { struct wl_listener *_l = ecalloc(1, sizeof(*_l)); _l->notify = (H); wl_signal_add((E), _l); } while (0)
@@ -125,7 +126,8 @@ typedef struct {
 } Button;
 
 typedef struct Monitor Monitor;
-typedef struct {
+typedef struct Client Client;
+struct Client {
 	/* Must keep this field first */
 	unsigned int type; /* XDGShell or X11* */
 
@@ -170,7 +172,10 @@ typedef struct {
 	unsigned int bw;
 	uint32_t tags;
 	int isfloating, isurgent, isfullscreen, issticky, isscratch, scratchshown;
-} Client;
+	int isterm, noswallow;
+	pid_t pid;
+	Client *swallowing, *swallowedby;
+};
 
 typedef struct {
 	uint32_t mod;
@@ -278,6 +283,7 @@ typedef struct {
 	uint32_t tags;
 	int isfloating;
 	int monitor;
+	int isterm, noswallow;
 } Rule;
 
 typedef struct {
@@ -291,7 +297,7 @@ typedef struct {
 
 /* function declarations */
 static void applybounds(Client *c, struct wlr_box *bbox);
-static void applyrules(Client *c);
+static void applyrules(Client *c, int mapped);
 static void arrange(Monitor *m);
 static void bstack(Monitor *m);
 static void deck(Monitor *m);
@@ -385,6 +391,8 @@ static void outputmgrapplyortest(struct wlr_output_configuration_v1 *config, int
 static void outputmgrtest(struct wl_listener *listener, void *data);
 static void pointerfocus(Client *c, LayerSurface* l, struct wlr_surface *surface,
 		double sx, double sy, uint32_t time);
+static Client *termforwin(Client *c);
+static void swallowcopyflags(Client *dst, const Client *src);
 static void powermgrsetmode(struct wl_listener *listener, void *data);
 static void quit(const Arg *arg);
 static void rendermon(struct wl_listener *listener, void *data);
@@ -584,7 +592,7 @@ applybounds(Client *c, struct wlr_box *bbox)
 }
 
 void
-applyrules(Client *c)
+applyrules(Client *c, int mapped)
 {
 	/* rule matching */
 	const char *appid, *title;
@@ -592,6 +600,7 @@ applyrules(Client *c)
 	int i;
 	const Rule *r;
 	Monitor *mon = selmon, *m;
+	Client *term;
 
 	appid = client_get_appid(c);
 	title = client_get_title(c);
@@ -599,11 +608,15 @@ applyrules(Client *c)
 		c->isscratch = c->scratchshown = 1;
 		c->isfloating = 1;
 	}
+	c->pid = client_get_pid(c);
+	c->isterm = c->noswallow = 0;
 
 	for (r = rules; r < END(rules); r++) {
 		if ((!r->title || strstr(title, r->title))
 				&& (!r->id || strstr(appid, r->id))) {
 			c->isfloating = r->isfloating;
+			c->isterm = r->isterm;
+			c->noswallow = r->noswallow;
 			newtags |= r->tags;
 			i = 0;
 			wl_list_for_each(m, &mons, link) {
@@ -614,7 +627,55 @@ applyrules(Client *c)
 	}
 
 	c->isfloating |= client_is_float_type(c);
+	if (mapped && !c->isfloating && (term = termforwin(c))) {
+		/* Keep both clients in the lists; visibility excludes the terminal. */
+		if (term->isfullscreen)
+			setfullscreen(term, 0);
+		c->swallowing = term;
+		term->swallowedby = c;
+		wl_list_remove(&c->link);
+		wl_list_insert(&term->link, &c->link);
+		wl_list_remove(&c->flink);
+		wl_list_insert(&term->flink, &c->flink);
+		c->geom = term->geom;
+		c->isfloating = term->isfloating;
+		swallowcopyflags(c, term);
+		mon = term->mon;
+		newtags = term->tags;
+	}
 	setmon(c, mon, newtags);
+}
+
+void
+swallowcopyflags(Client *dst, const Client *src)
+{
+	dst->isscratch = src->isscratch;
+	dst->scratchshown = src->scratchshown;
+	dst->issticky = src->issticky;
+}
+
+Client *
+termforwin(Client *c)
+{
+	Client *term;
+	pid_t pid, parent;
+	unsigned int depth;
+	if (c->pid <= 0 || c->isterm || c->noswallow)
+		return NULL;
+	pid = c->pid;
+	/* Walk closest-first. Bound traversal in case /proc changes concurrently. */
+	for (depth = 0; depth < 4096; depth++) {
+		parent = swallow_parentpid(pid);
+		if (parent <= 0 || parent == pid)
+			break;
+		wl_list_for_each(term, &clients, link) {
+			if (term != c && term->mon && term->isterm && term->pid == parent
+					&& !term->swallowedby && !term->swallowing)
+				return term;
+		}
+		pid = parent;
+	}
+	return NULL;
 }
 
 void
@@ -785,7 +846,7 @@ baroccupied(Monitor *m)
 	unsigned int occupied = 0;
 	Client *c;
 	wl_list_for_each(c, &clients, link)
-		if (c->mon == m)
+		if (c->mon == m && !c->swallowedby)
 			occupied |= c->tags;
 	return occupied;
 }
@@ -1205,7 +1266,7 @@ commitnotify(struct wl_listener *listener, void *data)
 		 * a different monitor based on its title, this will likely select
 		 * a wrong monitor.
 		 */
-		applyrules(c);
+		applyrules(c, 0);
 		if (c->mon) {
 			client_set_scale(client_surface(c), c->mon->wlr_output->scale);
 		}
@@ -1778,7 +1839,7 @@ drawbar(Monitor *m)
 	}
 
 	wl_list_for_each(c, &clients, link) {
-		if (c->mon != m)
+		if (c->mon != m || c->swallowedby)
 			continue;
 		occ |= c->tags;
 		if (c->isurgent)
@@ -1822,9 +1883,22 @@ void
 drawbars(void)
 {
 	Monitor *m = NULL;
+#ifdef DWL_SWALLOW_TEST
+	Client *c;
+#endif
 
-	wl_list_for_each(m, &mons, link)
+	wl_list_for_each(m, &mons, link) {
 		drawbar(m);
+#ifdef DWL_SWALLOW_TEST
+		c = focustop(m);
+		printf("%s title %s\n", m->wlr_output->name, c ? client_get_title(c) : "");
+		if (c && c->swallowing)
+			printf("swallow state %d %d %d %d\n",
+					!c->swallowing->scene->node.enabled, c->scene->node.enabled,
+					c->geom.width - 2 * (int)c->bw, c->geom.height - 2 * (int)c->bw);
+		fflush(stdout);
+#endif
+	}
 }
 
 void
@@ -2253,7 +2327,7 @@ mapnotify(struct wl_listener *listener, void *data)
 		c->isfloating = 1;
 		setmon(c, p->mon, p->tags);
 	} else {
-		applyrules(c);
+		applyrules(c, 1);
 	}
 	drawbars();
 
@@ -3231,7 +3305,7 @@ togglescratch(const Arg *arg)
 	if (!selmon)
 		return;
 	wl_list_for_each(c, &clients, link) {
-		if (!c->isscratch)
+		if (!c->isscratch || c->swallowedby)
 			continue;
 		if (c->mon == selmon && c->scratchshown) {
 			c->scratchshown = 0;
@@ -3431,12 +3505,30 @@ unmapnotify(struct wl_listener *listener, void *data)
 {
 	/* Called when the surface is unmapped, and should no longer be shown. */
 	Client *c = wl_container_of(listener, c, unmap);
+	Client *term = c->swallowing;
 	if (c == grabc) {
 		cursor_mode = CurNormal;
 		grabc = NULL;
 	}
 	if (c == focused_client)
 		focused_client = NULL;
+
+	if (c->swallowing) {
+		term->swallowedby = NULL;
+		c->swallowing = NULL;
+		term->mon = c->mon;
+		term->tags = c->tags;
+		term->isfloating = c->isfloating;
+		swallowcopyflags(term, c);
+		term->geom = c->isfullscreen ? c->prev : c->geom;
+		wl_list_remove(&term->link);
+		wl_list_insert(&c->link, &term->link);
+		wl_list_remove(&term->flink);
+		wl_list_insert(&c->flink, &term->flink);
+	} else if (c->swallowedby) {
+		c->swallowedby->swallowing = NULL;
+		c->swallowedby = NULL;
+	}
 
 	if (client_is_unmanaged(c)) {
 		if (c == exclusive_focus) {
@@ -3447,6 +3539,10 @@ unmapnotify(struct wl_listener *listener, void *data)
 		wl_list_remove(&c->link);
 		setmon(c, NULL, 0);
 		wl_list_remove(&c->flink);
+		if (term && term->mon) {
+			resize(term, term->geom, 0);
+			setfloating(term, term->isfloating);
+		}
 	}
 
 	if (c->foreign_toplevel_handle) {
@@ -3905,4 +4001,5 @@ main(int argc, char *argv[])
 
 usage:
 	die("Usage: %s [-v] [-d] [-s startup command]", argv[0]);
+	return EXIT_FAILURE;
 }
