@@ -21,6 +21,8 @@ Runtime depends on choices: seatd/libseat or a working logind-compatible seat ba
 
 **Build evidence:** the combined source built without compiler warnings with wlroots 0.20.2 and passed `make test` using a scratch-only metadata workaround for this host's missing `tllist.pc`. A real foot client and both native and scratch-provided Xwayland clients ran headlessly with clean shutdown. The earlier undeclared `TAGCOUNT` integration error was fixed in `113a7e1`. These tests do not establish interactive or hardware-session parity. Install the real tllist development dependency for deployment rather than relying on scratch metadata.
 
+Nested X11 testing on this host was attempted: the pixman renderer failed to create an allocator; the default GLES2 renderer reported EGLImage/FBO errors and crashed. Unmodified dwl 0.9 also crashed with the default X11 backend here. This does not establish a general cause or standalone-session compatibility; do not rely on nested X11 testing until the renderer/backend issue is resolved.
+
 From the intended checkout (not a concurrently edited worktree):
 
 ```sh
