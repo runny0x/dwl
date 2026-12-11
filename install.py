@@ -64,7 +64,8 @@ def check_path(path):
 def contents(binary):
     files = {'bin/dwl': (binary.read_bytes(), 0o755), 'bin/dwl-tty': (TTY, 0o755),
              'share/man/man1/dwl.1': ((ROOT / 'dwl.1').read_bytes(), 0o644),
-             'share/dwl/foot.ini': ((ROOT / 'config/foot.ini').read_bytes(), 0o644)}
+             'share/dwl/foot.ini': ((ROOT / 'config/foot.ini').read_bytes(), 0o644),
+             'share/dwl/wall.png': ((ROOT / 'session/wall.png').read_bytes(), 0o644)}
     for source in sorted((ROOT / 'session/bin').iterdir()):
         if source.is_file() and not source.is_symlink():
             files['bin/' + source.name] = (source.read_bytes(), 0o755)
@@ -83,7 +84,7 @@ def read_manifest(prefix):
         if not isinstance(name, str):
             return False
         parts = name.split('/')
-        return (name in ('share/man/man1/dwl.1', 'share/dwl/foot.ini') or
+        return (name in ('share/man/man1/dwl.1', 'share/dwl/foot.ini', 'share/dwl/wall.png') or
                 (len(parts) == 2 and parts[0] == 'bin' and
                  parts[1] not in ('', '.', '..') and '\x00' not in parts[1]))
     def valid_hash(value):

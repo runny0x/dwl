@@ -10,6 +10,39 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 INSTALL = ROOT / 'install.py'
 
 class InstallEntryTests(unittest.TestCase):
+    def test_installed_wallpaper_fallback_and_safe_uninstall(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
+            base = pathlib.Path(tmp)
+            binary = base / 'binary'
+            binary.write_bytes(b'binary')
+            prefix = base / 'prefix with spaces'
+            cmd = ['python3', str(INSTALL), '--prefix', str(prefix)]
+            subprocess.run(cmd + ['install', '--binary', str(binary)], check=True, capture_output=True)
+            wall = prefix / 'share/dwl/wall.png'
+            self.assertEqual(wall.read_bytes(), (ROOT / 'session/wall.png').read_bytes())
+            manifest = json.loads((prefix / '.dwl-install-manifest.json').read_text())
+            self.assertEqual(manifest['share/dwl/wall.png']['sha256'], hashlib.sha256(wall.read_bytes()).hexdigest())
+            tools = base / 'tools'
+            tools.mkdir()
+            swaybg = tools / 'swaybg'
+            swaybg.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$LOG"\n')
+            swaybg.chmod(0o755)
+            log = base / 'log'
+            env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(base / 'config'), PATH=str(tools) + ':/usr/bin:/bin', LOG=str(log))
+            start = prefix / 'bin/dwl-session-start'
+            subprocess.run([str(start)], env=env, check=True, capture_output=True)
+            self.assertEqual(log.read_text().splitlines(), ['-i', str(wall), '-m', 'fill'])
+            override = base / 'config/wallpapers/wall'
+            override.parent.mkdir(parents=True)
+            override.write_bytes(b'override')
+            subprocess.run([str(start)], env=env, check=True, capture_output=True)
+            self.assertEqual(log.read_text().splitlines(), ['-i', str(override), '-m', 'fill'])
+            wall.write_bytes(b'modified')
+            result = subprocess.run(cmd + ['uninstall'], check=True, capture_output=True, text=True)
+            self.assertIn('share/dwl/wall.png', result.stdout)
+            self.assertEqual(wall.read_bytes(), b'modified')
+            self.assertEqual(override.read_bytes(), b'override')
+
     def test_legacy_manifest_preserves_files_without_known_modes(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
             base = pathlib.Path(tmp)
@@ -85,10 +118,12 @@ class InstallEntryTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual((prefix / 'bin/dwl').read_bytes(), binary.read_bytes())
             self.assertTrue((prefix / 'bin/dwl-tty').is_file())
+            self.assertTrue((prefix / 'share/dwl/wall.png').is_file())
             for _ in range(2):
                 result = subprocess.run(cmd + ['uninstall'], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse((prefix / 'bin/dwl').exists())
+            self.assertFalse((prefix / 'share/dwl/wall.png').exists())
 
     def test_launcher_refuses_graphical_session_without_starting(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
