@@ -49,9 +49,9 @@ xdg-shell-protocol.h:
 		$(WAYLAND_PROTOCOLS)/stable/xdg-shell/xdg-shell.xml $@
 
 clean:
-	rm -f dwl *.o *-protocol.h tests/tile_test tests/tag-shift_test tests/bar_logic_test tests/drwl-test tests/ancestry-test tests/swallow-test tests/stack-test tests/monitor-test tests/dwl-headless tests/dwl-sanitizer tests/scratch-instrument tests/pinentry-instrument
+	rm -f dwl *.o *-protocol.h tests/renderer-lost-test tests/tile_test tests/tag-shift_test tests/bar_logic_test tests/drwl-test tests/ancestry-test tests/swallow-test tests/stack-test tests/monitor-test tests/dwl-headless tests/dwl-sanitizer tests/scratch-instrument tests/pinentry-instrument
 
-test: dwl
+test: dwl renderer-lost-test
 	$(CC) -std=c99 -Wall -Wextra -Werror tests/tile.c -o tests/tile_test
 	./tests/tile_test
 	$(CC) -std=c99 -Wall -Wextra -Werror tests/tag-shift.c -o tests/tag-shift_test
@@ -100,11 +100,17 @@ tests/pinentry-instrument: tests/pinentry-instrument.c dwl
 pinentry-headless-test: tests/pinentry-instrument
 	python3 tests/pinentry-headless.py
 
-.PHONY: sanitizer-build sanitizer-stress scratch-geometry-test pinentry-headless-test
+# Exercises actual Wayland signals and a pixman renderer, no backend/session.
+renderer-lost-test: dwl
+	$(CC) tests/renderer-lost.c $(DWLCFLAGS) $(LDFLAGS) $(LDLIBS) -o tests/renderer-lost-test
+	./tests/renderer-lost-test
+	rm -f tests/renderer-lost-test
+
+.PHONY: renderer-lost-test sanitizer-build sanitizer-stress scratch-geometry-test pinentry-headless-test
 
 dist: clean
 	mkdir -p dwl-$(VERSION)/tests
-	cp tests/tile.c tests/tag-shift.c tests/bar_logic.c tests/drwl.c tests/ancestry.c tests/swallow.c tests/stack.c tests/monitor.c tests/headless.py tests/stress.py tests/scratch-geometry.py tests/scratch-instrument.c tests/pinentry-headless.py tests/pinentry-instrument.c tests/test_*.py dwl-$(VERSION)/tests/
+	cp tests/renderer-lost.c tests/tile.c tests/tag-shift.c tests/bar_logic.c tests/drwl.c tests/ancestry.c tests/swallow.c tests/stack.c tests/monitor.c tests/headless.py tests/stress.py tests/scratch-geometry.py tests/scratch-instrument.c tests/pinentry-headless.py tests/pinentry-instrument.c tests/test_*.py dwl-$(VERSION)/tests/
 	cp -R config session docs dwl-$(VERSION)/
 	cp -R LICENSE* Makefile CHANGELOG.md README.md client.h config.h \
 		config.mk protocols dwl.1 dwl.c startdwl ime.h util.h wm-layout.h tag-shift.h drwl.h bar_logic.h swallow.h SWALLOW.md dwl.desktop \

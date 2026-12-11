@@ -455,6 +455,7 @@ static struct wlr_scene_tree *drag_icon;
 /* Map from ZWLR_LAYER_SHELL_* constants to Lyr* enum */
 static const int layermap[] = { LyrBg, LyrBottom, LyrTop, LyrOverlay };
 static struct wlr_renderer *drw;
+static int renderer_lost;
 static struct wlr_allocator *alloc;
 static struct wlr_compositor *compositor;
 static struct wlr_session *session;
@@ -2111,26 +2112,14 @@ fullscreennotify(struct wl_listener *listener, void *data)
 void
 gpureset(struct wl_listener *listener, void *data)
 {
-	struct wlr_renderer *old_drw = drw;
-	struct wlr_allocator *old_alloc = alloc;
-	struct Monitor *m;
-	if (!(drw = wlr_renderer_autocreate(backend)))
-		die("couldn't recreate renderer");
-
-	if (!(alloc = wlr_allocator_autocreate(backend, drw)))
-		die("couldn't recreate allocator");
-
-	wl_list_remove(&gpu_reset.link);
-	wl_signal_add(&drw->events.lost, &gpu_reset);
-
-	wlr_compositor_set_renderer(compositor, drw);
-
-	wl_list_for_each(m, &mons, link) {
-		wlr_output_init_render(m->wlr_output, alloc, drw);
+	/* The renderer may still be in use by the emitting render pass and by
+	 * capture sessions.  Even removing our listener does not remove Wayland's
+	 * temporary mutable-signal links.  Do not destroy or replace it here. */
+	if (!renderer_lost) {
+		renderer_lost = 1;
+		wlr_log(WLR_ERROR, "renderer lost; recovery is unsafe, terminating session");
+		wl_display_terminate(dpy);
 	}
-
-	wlr_allocator_destroy(old_alloc);
-	wlr_renderer_destroy(old_drw);
 }
 
 void
@@ -4088,7 +4077,7 @@ main(int argc, char *argv[])
 	setup();
 	run(startup_cmd);
 	cleanup();
-	return EXIT_SUCCESS;
+	return renderer_lost ? EXIT_FAILURE : EXIT_SUCCESS;
 
 usage:
 	die("Usage: %s [-v] [-d] [-s startup command]", argv[0]);
