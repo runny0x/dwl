@@ -1,0 +1,14 @@
+#!/bin/sh
+# The installed wrapper and its config move together; support running in-tree too.
+set -eu
+bindir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+if [ -f "$bindir/../share/dwl/foot.ini" ]; then
+    config=$bindir/../share/dwl/foot.ini
+elif [ -f "$bindir/../../config/foot.ini" ]; then
+    config=$bindir/../../config/foot.ini
+else
+    echo 'dwl-foot: managed foot.ini not found' >&2
+    exit 1
+fi
+configdir=$(CDPATH= cd -- "$(dirname -- "$config")" && pwd -P)
+exec foot --config "$configdir/foot.ini" "$@"

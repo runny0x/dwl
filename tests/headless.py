@@ -54,9 +54,10 @@ with tempfile.TemporaryDirectory(prefix="dwl-swallow-", dir=os.environ.get("TMPD
                 'env WAYLAND_DEBUG=client foot -a swallow-child -T SwallowChild sh -c "sleep 2" 2> "$XDG_RUNTIME_DIR/child.log"')
             if close_parent:
                 child_command = 'nohup ' + child_command + ' >/dev/null'
-            parent_id = "spterm" if scratch else "kitty"
+            parent_id = "spterm" if scratch else "foot"
             parent_command = (["xterm", "-class", parent_id, "-title", "SwallowTerminal", "-e"] if xterm_parent else
-                              ["foot", "-a", parent_id, "-T", "SwallowTerminal"])
+                              [str(root / "session/bin/dwl-foot")] +
+                              (["--app-id=spterm"] if scratch else []) + ["-T", "SwallowTerminal"])
             client = subprocess.Popen(parent_command + ["sh", "-c", 'sleep 1; ' + child_command + '; sleep 3'],
                 env=env, stdout=err, stderr=err)
             deadline = time.monotonic() + 10
