@@ -23,7 +23,7 @@ class SessionTests(unittest.TestCase):
         path.chmod(0o755)
 
     def run_script(self, name, *args):
-        path = BIN / name
+        path = ROOT / 'startdwl' if name == 'startdwl' else BIN / name
         if not path.exists():
             self.fail(f'missing script {path}')
         return subprocess.run([str(path), *args], env=self.env, capture_output=True)
@@ -257,11 +257,12 @@ class SessionTests(unittest.TestCase):
         self.env.pop('DBUS_SESSION_BUS_ADDRESS', None)
         self.tool('dbus-run-session', 'printf "dbus:%s:%s:%s\\n" "$*" "$XDG_SESSION_TYPE" "$XDG_CURRENT_DESKTOP" > "$LOG"')
         self.tool('dwl', 'printf "dwl:%s\\n" "$*" > "$LOG"')
-        self.assertEqual(self.run_script('dwl-session').returncode, 0)
-        self.assertEqual(self.log.read_text(), 'dbus:-- dwl -s dwl-session-start:wayland:dwl\n')
+        self.assertEqual(self.run_script('startdwl').returncode, 0)
+        self.assertTrue(self.log.read_text().startswith('dbus:-- dwl -s '))
+        self.assertTrue(self.log.read_text().endswith(':wayland:dwl\n'))
         self.env['DBUS_SESSION_BUS_ADDRESS'] = 'unix:path=/fake'
-        self.assertEqual(self.run_script('dwl-session').returncode, 0)
-        self.assertEqual(self.log.read_text(), 'dwl:-s dwl-session-start\n')
+        self.assertEqual(self.run_script('startdwl').returncode, 0)
+        self.assertTrue(self.log.read_text().startswith('dwl:-s '))
 
     def test_otp_cancellation_does_not_read_or_copy_secret(self):
         store = self.home / '.local/share/pass-otp'
@@ -293,12 +294,12 @@ class SessionTests(unittest.TestCase):
         self.env.pop('XDG_RUNTIME_DIR', None)
         self.env.pop('DISPLAY', None)
         self.env.pop('WAYLAND_DISPLAY', None)
-        result = self.run_script('dwl-session')
+        result = self.run_script('startdwl')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b'XDG_RUNTIME_DIR', result.stderr)
         self.env['XDG_RUNTIME_DIR'] = str(self.home)
         self.env['DISPLAY'] = ':99'
-        result = self.run_script('dwl-session')
+        result = self.run_script('startdwl')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b'nested', result.stderr)
 

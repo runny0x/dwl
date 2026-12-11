@@ -120,18 +120,21 @@ dist: clean
 
 install: dwl
 	mkdir -p "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(MANDIR)/man1" \
-		"$(DESTDIR)$(DATADIR)/wayland-sessions" "$(DESTDIR)$(PREFIX)/share/dwl"
+		"$(DESTDIR)$(DATADIR)/wayland-sessions" "$(DESTDIR)$(PREFIX)/share/dwl" \
+		"$(DESTDIR)$(PREFIX)/share/dwl/xdg/foot" "$(DESTDIR)$(PREFIX)/share/fish/vendor_conf.d"
 	install -m 755 dwl startdwl "$(DESTDIR)$(PREFIX)/bin/"
 	install -m 755 session/bin/dwl-session-start "$(DESTDIR)$(PREFIX)/share/dwl/autostart"
-	install -m 644 config/foot.ini session/templates/foot-osc133.fish session/wall.png "$(DESTDIR)$(PREFIX)/share/dwl/"
+	install -m 644 session/wall.png "$(DESTDIR)$(PREFIX)/share/dwl/"
+	install -m 644 config/foot.ini "$(DESTDIR)$(PREFIX)/share/dwl/xdg/foot/foot.ini"
+	install -m 644 session/templates/foot-osc133.fish "$(DESTDIR)$(PREFIX)/share/fish/vendor_conf.d/dwl-foot.fish"
 	@for f in session/bin/*; do case $$f in */dwl-session|*/dwl-session-start|*/dwl-foot|*/dwl-foot-fish) ;; *) install -m 755 "$$f" "$(DESTDIR)$(PREFIX)/bin/" ;; esac; done
 	install -m 644 dwl.1 "$(DESTDIR)$(MANDIR)/man1/dwl.1"
 	install -m 644 dwl.desktop "$(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop"
 uninstall:
 	@for f in session/bin/*; do case $$f in */dwl-session|*/dwl-session-start|*/dwl-foot|*/dwl-foot-fish) ;; *) rm -f "$(DESTDIR)$(PREFIX)/bin/$${f##*/}" ;; esac; done
 	rm -f "$(DESTDIR)$(PREFIX)/bin/dwl" "$(DESTDIR)$(PREFIX)/bin/startdwl" \
-		"$(DESTDIR)$(PREFIX)/share/dwl/autostart" "$(DESTDIR)$(PREFIX)/share/dwl/foot.ini" \
-		"$(DESTDIR)$(PREFIX)/share/dwl/foot-osc133.fish" "$(DESTDIR)$(PREFIX)/share/dwl/wall.png" \
+		"$(DESTDIR)$(PREFIX)/share/dwl/autostart" "$(DESTDIR)$(PREFIX)/share/dwl/xdg/foot/foot.ini" \
+		"$(DESTDIR)$(PREFIX)/share/fish/vendor_conf.d/dwl-foot.fish" "$(DESTDIR)$(PREFIX)/share/dwl/wall.png" \
 		"$(DESTDIR)$(MANDIR)/man1/dwl.1" "$(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop"
 
 .PHONY: all clean test dist install uninstall

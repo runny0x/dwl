@@ -16,14 +16,17 @@ class InstallEntryTests(unittest.TestCase):
             subprocess.run(args + ['install'], check=True, capture_output=True)
             prefix = stage / 'opt/dwl'
             files = {'bin/dwl': ROOT / 'dwl',
-                     'bin/dwl-session-start': ROOT / 'session/bin/dwl-session-start',
+                     'bin/startdwl': ROOT / 'startdwl',
+                     'bin/dwl-screenshot': ROOT / 'session/bin/dwl-screenshot',
+                     'share/dwl/autostart': ROOT / 'session/bin/dwl-session-start',
                      'share/dwl/wall.png': ROOT / 'session/wall.png',
-                     'share/dwl/foot.ini': ROOT / 'config/foot.ini',
+                     'share/dwl/xdg/foot/foot.ini': ROOT / 'config/foot.ini',
+                     'share/fish/vendor_conf.d/dwl-foot.fish': ROOT / 'session/templates/foot-osc133.fish',
                      'share/man/man1/dwl.1': ROOT / 'dwl.1',
                      'share/wayland-sessions/dwl.desktop': ROOT / 'dwl.desktop'}
             for name, source in files.items():
                 self.assertEqual((prefix / name).read_bytes(), source.read_bytes(), name)
-            self.assertEqual(stat.S_IMODE((prefix / 'bin/dwl-session-start').stat().st_mode), 0o755)
+            self.assertEqual(stat.S_IMODE((prefix / 'share/dwl/autostart').stat().st_mode), 0o755)
             self.assertEqual(stat.S_IMODE((prefix / 'share/dwl/wall.png').stat().st_mode), 0o644)
             subprocess.run(args + ['uninstall'], check=True, capture_output=True)
             for name in files:
@@ -40,10 +43,10 @@ class InstallEntryTests(unittest.TestCase):
             swaybg.chmod(0o755)
             log = base / 'log'
             env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(base / 'config'), PATH=str(tools) + ':/usr/bin:/bin', LOG=str(log))
-            subprocess.run([str(base / 'usr/bin/dwl-session-start')], cwd=base, env=env, check=True, capture_output=True)
+            subprocess.run([str(base / 'usr/share/dwl/autostart')], cwd=base, env=env, check=True, capture_output=True)
             self.assertEqual(log.read_text().splitlines(), ['-i', str(base / 'usr/share/dwl/wall.png'), '-m', 'fill'])
             override = base / 'config/wallpapers/wall'
             override.parent.mkdir(parents=True)
             override.write_bytes(b'override')
-            subprocess.run([str(base / 'usr/bin/dwl-session-start')], cwd=base, env=env, check=True, capture_output=True)
+            subprocess.run([str(base / 'usr/share/dwl/autostart')], cwd=base, env=env, check=True, capture_output=True)
             self.assertEqual(log.read_text().splitlines(), ['-i', str(override), '-m', 'fill'])

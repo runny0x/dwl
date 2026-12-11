@@ -12,6 +12,9 @@ if command -v gpg-connect-agent >/dev/null 2>&1; then
     gpg-connect-agent updatestartuptty /bye >/dev/null 2>&1 || :
 fi
 wall=${XDG_CONFIG_HOME:-$HOME/.config}/wallpapers/wall
+if [ ! -f "$wall" ]; then
+    wall=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)/wall.png
+fi
 if [ -f "$wall" ] && command -v swaybg >/dev/null 2>&1; then
     swaybg -i "$wall" -m fill &
 fi

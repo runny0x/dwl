@@ -28,7 +28,7 @@ class StartDwlTests(unittest.TestCase):
             shadow_helper.write_text('#!/bin/sh\nprintf shadow >> "$LOG"\n')
             shadow_helper.chmod(0o755)
             bus = tools / 'dbus-update-activation-environment'
-            bus.write_text('#!/bin/sh\nprintf fallback > "$LOG"\ndmenu-term\n')
+            bus.write_text('#!/bin/sh\nprintf fallback > "$LOG"\nprintf "%s\\n%s\\n" "$XDG_CONFIG_DIRS" "$XDG_DATA_DIRS" > "$LOG.vars"\ndmenu-term\n')
             bus.chmod(0o755)
             env = dict(os.environ, HOME=tmp, PATH=str(tools) + ':' + str(prefix/'bin') + ':/usr/bin:/bin', XDG_CONFIG_HOME=str(base/'absent config'), XDG_RUNTIME_DIR=tmp, DBUS_SESSION_BUS_ADDRESS='fake', LOG=str(base/'log'))
             for k in ('DISPLAY', 'WAYLAND_DISPLAY', 'WAYLAND_SOCKET'):
@@ -36,6 +36,9 @@ class StartDwlTests(unittest.TestCase):
             p = subprocess.run(['startdwl'], env=env, capture_output=True, text=True, timeout=10)
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertEqual((base/'log').read_text(), 'fallbackhelper')
+            configdirs, datadirs = (base/'log.vars').read_text().splitlines()
+            self.assertEqual(configdirs.split(':')[0], str(prefix/'share/dwl/xdg'))
+            self.assertEqual(datadirs.split(':')[0], str(prefix/'share'))
             self.assertFalse((base/'absent config').exists())
 
     def test_refuses_nested_display_and_missing_runtime(self):

@@ -20,9 +20,9 @@ class TerminalCwdTests(unittest.TestCase):
             arrays[name] = [ast.literal_eval(s) for s in re.findall(r'"(?:\\.|[^"\\])*"', match.group(1))]
         commands = dict(arrays)
         for key in ('w', 'r'):
-            match = re.search(r'XKB_KEY_' + key + r',\s+spawn,\s+SHCMD\("([^"]*)"\)', config)
+            match = re.search(r'XKB_KEY_' + key + r',\s+spawn,\s+SHCMD\(("(?:\\.|[^"\\])*")\)', config)
             self.assertIsNotNone(match)
-            commands[key] = ['/bin/sh', '-c', match.group(1)]
+            commands[key] = ['/bin/sh', '-c', ast.literal_eval(match.group(1))]
         expected = {'termcmd': [], 'scratchcmd': ['--app-id=spterm'], 'w': ['nmtui'], 'r': ['htop']}
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
@@ -32,7 +32,7 @@ class TerminalCwdTests(unittest.TestCase):
             for path in (home, other, tools):
                 path.mkdir()
             foot = tools / 'foot'
-            foot.write_text('#!/bin/sh\npwd > "$LOG"\nprintf "%s\\n" "$@" >> "$LOG"\n')
+            foot.write_text('#!/bin/sh\n[ "$1" = -D ] || exit 9\ncd "$2" || exit 8\nshift 2\npwd > "$LOG"\nfor arg do printf "%s\\n" "$arg" >> "$LOG"; done\n')
             foot.chmod(0o755)
             log = base / 'log'
             env = dict(os.environ, HOME=str(home), PATH=f'{BIN}:{tools}:/usr/bin:/bin', LOG=str(log))
@@ -40,7 +40,7 @@ class TerminalCwdTests(unittest.TestCase):
                 with self.subTest(name=name):
                     result = subprocess.run(command, cwd=other, env=env, capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertEqual(log.read_text().splitlines(), [str(home), '--config', str(ROOT / 'config/foot.ini'), *expected[name]])
+                    self.assertEqual(log.read_text().splitlines(), [str(home), *expected[name]])
 
     def test_directory_helpers_keep_selected_directory_through_wrapper(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -65,7 +65,7 @@ class TerminalCwdTests(unittest.TestCase):
                     result = subprocess.run([str(BIN / script)], cwd=base, env=env, capture_output=True, text=True, check=True)
                     self.assertEqual(result.stdout.splitlines(), [str(selected), *args])
 
-    def test_wrapper_preserves_inherited_directory(self):
+    def test_direct_foot_preserves_inherited_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
             home = base / 'home'
@@ -77,7 +77,7 @@ class TerminalCwdTests(unittest.TestCase):
             foot.write_text('#!/bin/sh\npwd\n')
             foot.chmod(0o755)
             env = dict(os.environ, HOME=str(home), PATH=f'{tools}:/usr/bin:/bin')
-            result = subprocess.run([str(BIN / 'dwl-foot')], cwd=other, env=env, capture_output=True, text=True, check=True)
+            result = subprocess.run(['foot'], cwd=other, env=env, capture_output=True, text=True, check=True)
             self.assertEqual(result.stdout.strip(), str(other))
 
 

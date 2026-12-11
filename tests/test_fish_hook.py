@@ -24,7 +24,8 @@ class FishHook(unittest.TestCase):
             (config / 'conf.d').mkdir()
             (config / 'conf.d/foot-osc133.fish').write_text(HOOK.read_text())
             (config / 'config.fish').write_text('function fish_prompt; printf "PROMPT:%s> " $status; end\nset -g fish_greeting\nprintf "STARTUP-OK\\n"\n')
-            env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(home / '.config'), XDG_DATA_HOME=str(home / '.local/share'), XDG_STATE_HOME=str(home / '.local/state'), TERM='dumb', TERM_PROGRAM='foot')
+            env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(home / '.config'), XDG_DATA_HOME=str(home / '.local/share'), XDG_STATE_HOME=str(home / '.local/state'), TERM='dumb', DWL_FOOT_OSC133='1')
+            env.pop('TERM_PROGRAM', None)
             master, slave = pty.openpty()
             def controlling_tty():
                 os.setsid()
@@ -50,7 +51,7 @@ class FishHook(unittest.TestCase):
                 self.assertLess(output.index(C), output.index(b'OUTPUT-OK\r\n', output.index(C)))
                 self.assertLess(output.index(b'OUTPUT-OK\r\n', output.index(C)), output.index(D))
             finally:
-                proc.terminate()
+                proc.kill()
                 proc.wait(timeout=5)
                 os.close(master)
 

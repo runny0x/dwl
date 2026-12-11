@@ -17,8 +17,12 @@ bindir=$(CDPATH= cd -- "$(dirname -- "$launcher")" && pwd -P) || exit 1
 DWL_DEFAULT_AUTOSTART=$bindir/../share/dwl/autostart
 # Installed helpers must win over similarly named legacy user scripts.
 if [ -f "$DWL_DEFAULT_AUTOSTART" ]; then
+    share=$(CDPATH= cd -- "$bindir/../share" && pwd -P) || exit 1
+    case $share in *:*) echo 'startdwl: colon in installation path is unsupported' >&2; exit 1 ;; esac
     PATH=$bindir:$PATH
-    export PATH
+    XDG_CONFIG_DIRS=$share/dwl/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}
+    XDG_DATA_DIRS=$share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+    export PATH XDG_CONFIG_DIRS XDG_DATA_DIRS
 fi
 export DWL_DEFAULT_AUTOSTART
 startup='if [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/dwl/autostart" ]; then exec "${XDG_CONFIG_HOME:-$HOME/.config}/dwl/autostart"; else exec "$DWL_DEFAULT_AUTOSTART"; fi'

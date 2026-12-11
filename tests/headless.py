@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix="dwl-swallow-", dir=os.environ.get("TMPD
                 child_command = 'nohup ' + child_command + ' >/dev/null'
             parent_id = "spterm" if scratch else "foot"
             parent_command = (["xterm", "-class", parent_id, "-title", "SwallowTerminal", "-e"] if xterm_parent else
-                              [str(root / "session/bin/dwl-foot")] +
+                              ["foot", "--config", str(root / "config/foot.ini")] +
                               (["--app-id=spterm"] if scratch else []) + ["-T", "SwallowTerminal"])
             client = subprocess.Popen(parent_command + ["sh", "-c", 'sleep 1; ' + child_command + '; sleep 3'],
                 env=env, stdout=err, stderr=err)
