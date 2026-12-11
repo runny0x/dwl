@@ -19,7 +19,7 @@ Runtime depends on choices: seatd/libseat or a working logind-compatible seat ba
 
 ## Build and stage
 
-**Build evidence:** `make test` built without compiler warnings with wlroots 0.20.2 and passed six C programs and 24 Python tests, using the unmodified `tllist.pc` from the official Arch tllist 1.1.0-2 package extracted temporarily without installation. Earlier headless tests used a metadata workaround, a real foot client and a separately provided Xwayland executable. These tests do not establish interactive or hardware-session parity. Install the real tllist development dependency for deployment; no runtime or build configuration here depends on the temporary extraction.
+**Build evidence:** the combined source built and passed tests with wlroots 0.20.2 and genuine tllist package metadata supplied separately because the host lacked the development metadata. Install the real tllist development dependency for normal builds. A real foot client and both native and Xwayland clients ran headlessly with clean shutdown. These tests do not establish interactive or hardware-session parity.
 
 Nested X11 testing on this host was attempted: the pixman renderer failed to create an allocator; the default GLES2 renderer reported EGLImage/FBO errors and crashed. Unmodified dwl 0.9 also crashed with the default X11 backend here. This does not establish a general cause or standalone-session compatibility; do not rely on nested X11 testing until the renderer/backend issue is resolved.
 
@@ -33,20 +33,25 @@ make test
 python -m unittest discover -s tests -v
 ```
 
-`make` creates an untracked `config.h` from `config.def.h` only if missing. Review and retain it before cleaning or rebuilding. Use `make clean && make` after changing compile flags; **clean removes generated binaries and protocol headers**. Tests exercise geometry and mocked scripts, not a compositor session. For an isolated staged installation without overwriting existing files:
+`make` creates an untracked `config.h` from `config.def.h` only if missing. Review and retain it before cleaning or rebuilding. Use `make clean && make` after changing compile flags; **clean removes generated binaries and protocol headers**. Tests exercise geometry and mocked scripts, not a native compositor session.
+
+Install into a dedicated user-owned prefix (no sudo):
 
 ```sh
-mkdir -p "$HOME/dwl-stage"
-make DESTDIR="$HOME/dwl-stage" PREFIX=/usr/local install
+python3 install.py --prefix "$HOME/dwl-test" install
+# After testing, from this same checkout:
+python3 install.py --prefix "$HOME/dwl-test" uninstall
 ```
 
-This writes `dwl`, its man page and `dwl.desktop` under `$HOME/dwl-stage/usr/local/`. It does **not** install `session/bin`, templates or dependencies. Stage is not automatically on PATH and its desktop file is not registered. For a real installation choose a dedicated prefix and review the exact `make -n PREFIX=... install` output; the install recipe removes/replaces the target `bin/dwl`. Never overwrite an existing executable, manual or session entry without backing it up. `dwl.desktop` invokes `dwl` directly, not the experimental launcher; do not assume a display manager will run session initialization.
+The entry installs the already-built binary, session helpers, launcher and manual; it does not install dependencies, register a desktop session, alter login files or start anything. It refuses existing target files and symlink components, records checksums, and allows an identical repeat install. To change the binary, uninstall first and reinstall; changed files are preserved on uninstall and require manual inspection. Directories and session logs remain. Choose a prefix not shared with another installation. The legacy upstream `make install`/`make uninstall` can overwrite or remove files and should not be used for this trial. The manifest is tied to this checkout's helper list; uninstall before changing helper names or changing checkout versions.
 
 ## Non-systemd session and trial
 
 Do not assume systemd user services. Set up a real seat backend and D-Bus session using the target distribution's service manager and login policy. The login manager should provide an existing, owned, private `XDG_RUNTIME_DIR`; the launcher only checks that the directory exists, not ownership or permissions. Verify the bus is reachable. NVIDIA users must check driver/wlroots support and DRM modesetting on the actual machine; the audit could not establish the `nvidia_drm` modeset value. Do not copy X11 output names or X keycodes directly.
 
-Keep the X11 session intact. On a free VT, use the actual fish login environment, put the chosen dwl executable and `session/bin` ahead of the old helper directory in that shell's PATH, and run `dwl-session`. Its nested-session guard rejects DISPLAY, WAYLAND_DISPLAY or WAYLAND_SOCKET; don't unset them within an active graphical session to bypass it. It exports session identity and calls `dwl -s dwl-session-start`, wrapping it with `dbus-run-session` if no bus address is set. The startup hook imports available Wayland environment into D-Bus without `--systemd`, updates GPG TTY and optionally starts swaybg. DISPLAY may arrive later with XWayland, so activated X11 services may require a later environment update. A pre-existing bus or services may retain stale values. The hook keeps its process group alive; independently daemonized children are not guaranteed to be cleaned up. No idle daemon or KDE Connect is started.
+Keep the X11 session intact. Manually switch to a separate free Linux VT (for example Ctrl+Alt+F3, if free), log in as the same user, and run `"$HOME/dwl-test/bin/dwl-tty"`. Do not launch it in an active graphical session or unset display variables to bypass the guard. The launcher requires a VT, forces wlroots' native DRM/libinput backends (not nested), prepends only its private helpers to the child PATH, and writes stdout/stderr to a private per-run log under `${XDG_STATE_HOME:-$HOME/.local/state}/dwl-test/`; its path is printed before startup and on return. Logs may contain sensitive details. It returns the compositor exit status. The trial launcher discards an inherited session bus address and requires `dbus-run-session` to create a separate bus; the hook imports Wayland environment there without `--systemd`, updates GPG TTY and optionally starts swaybg. Other inherited services and files are not sandboxed. Independently daemonized children are not guaranteed to be cleaned up. No idle daemon or KDE Connect is started.
+
+Recovery: Super+Shift+q exits dwl; alternatively switch back to the original X11 VT with Ctrl+Alt+F<number> (or another free VT to investigate). Keep track of that VT before starting. If the screen is unusable, switch VT, log in, inspect the printed log location and terminate only the trial compositor if needed. No automatic GPU/seat recovery is guaranteed. NVIDIA DRM modesetting and proprietary driver support must be verified by the user; no driver or kernel settings are changed. Intel is a separate future hardware test.
 
 The fish login template is optional and must replace, not duplicate, the existing login file; X11 remains default and `DWL_AUTO_START=1` opts in. If opted-in startup fails, `exec` ends the shell, not automatic fallback. See [session docs](../session/README.md) before installing any template.
 
@@ -67,4 +72,4 @@ Run on each real desktop/laptop target, with an alternate VT and X11 recovery av
 
 ## Rollback
 
-Exit dwl (default Super+Shift+q), switch back to the untouched X11 VT or log in and launch the original X11 session. If the optional fish template was installed, remove `DWL_AUTO_START` from its persistent environment or restore the backed-up login file from another VT; do not rely on automatic fallback after an opted-in failure. Remove the test-only PATH override and restore any files explicitly replaced from their backups. If you installed into a dedicated prefix, inspect `make -n PREFIX=/your/prefix uninstall` first: uninstall removes the binary, man page and desktop entry at that prefix without checking who owns them. Remove only files you installed; do not uninstall a shared prefix blindly. Delete the staging directory only after checking its contents. Original X11 configuration and executables should remain untouched throughout.
+Exit dwl (default Super+Shift+q), switch back to the untouched X11 VT or log in and launch the original X11 session. Run `python3 install.py --prefix "$HOME/dwl-test" uninstall` from the same checkout; inspect any reported preserved files and remove them only if appropriate. Logs and directories remain. The trial does not modify fish login; if you independently installed an optional template, restore its backup from another VT. Never run the legacy make uninstall on a shared prefix.
