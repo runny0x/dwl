@@ -27,6 +27,8 @@ Classifications: **Native equivalent** denotes functionality supplied by dwl/wlr
 | XWayland and clipboard interoperability | **Partial:** build flags enabled in `config.mk`; headless Xwayland clients were exercised with a scratch-provided executable. The runtime package is not installed on this host. Clipboard bridging remains unverified. |
 | Session: wallpaper, idle, keyboard/output, KDE Connect | **Partial:** opt-in startup can launch swaybg fill; no idle daemon, KDE Connect, output mode or physical Super remap; `us`/`altgr-intl` is configured but unverified. No assertion monitor will never power off. |
 | D-Bus, non-systemd, GPG, portal/screen sharing | **Partial:** launcher can use existing bus or `dbus-run-session`; hook imports environment and updates GPG TTY. Requires real seat backend, valid runtime directory and compatible portal; DISPLAY may be late. Screen sharing and non-systemd target are untested. |
+| Pinentry integration | **Pending integration:** GPG TTY update alone does not establish a working Wayland pinentry or password prompt; implementation and live testing are not yet integrated in this snapshot. |
+| Home and fish reconstruction | **Pending integration:** repository installer does not restore home configuration, credentials or autologin. Back up private fish configuration separately and encrypted; review before restore. See [Intel reconstruction](intel-reconstruction.md). |
 | Logout, X11 fallback and power | **Partial:** opt-in launcher does not overwrite X11; fish template defaults to X11 but an opted-in failed `exec` does not auto-fallback. Power menu ports contain real actions; test only cancellation. |
 
 ## Evidence and test boundary

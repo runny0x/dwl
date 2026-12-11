@@ -1,5 +1,7 @@
 # Build, installation, trial and rollback
 
+For a clean Intel desktop without a working graphical session, start with the [Intel reconstruction guide](intel-reconstruction.md). Its Arch/systemd choice is explicitly an assumption, and it covers source backup before reformat. The older host-specific notes below are not evidence about the new Intel system.
+
 These instructions apply to the integrated source based on upstream `98bea2c27f99c549023fb394bfd983a439d8ccb9`. They do not alter your running X11 session. Read [session/README.md](../session/README.md) for precise launcher and script semantics and [feature parity](feature-parity.md) before deciding to switch.
 
 ## Dependencies
