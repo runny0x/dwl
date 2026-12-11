@@ -1,0 +1,18 @@
+#!/bin/sh
+# Run from a login session with a working seat and XDG_RUNTIME_DIR.
+if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}${WAYLAND_SOCKET:-}" ]; then
+    echo 'startdwl: refusing nested display session' >&2
+    exit 1
+fi
+if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
+    echo 'startdwl: XDG_RUNTIME_DIR must be an existing runtime directory' >&2
+    exit 1
+fi
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=dwl
+# This dwl emits status on stdout, but its integrated bar does not consume it.
+# Discard it rather than block or fill a session log.
+startup='exec "${XDG_CONFIG_HOME:-$HOME/.config}/dwl/autostart"'
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    exec dbus-run-session -- dwl -s "$startup" > /dev/null
+fi
+exec dwl -s "$startup" > /dev/null

@@ -3,4 +3,4 @@ cd "$HOME" || exit 1
 
 dir=$({ echo .config; echo .local; fd -t d . ; fd -H -t d . .config .local; } 2>/dev/null | wmenu -i -l 15 -p "cd:") || exit 0
 
-[ -n "$dir" ] && exec dwl-foot yazi "$HOME/$dir"
+[ -n "$dir" ] && exec foot yazi "$HOME/$dir"

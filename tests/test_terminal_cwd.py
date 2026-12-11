@@ -54,7 +54,7 @@ class TerminalCwdTests(unittest.TestCase):
             picker.write_text('#!/bin/sh\nprintf "%s\\n" "$SELECTED"\n')
             picker.chmod(0o755)
             foot = tools / 'foot'
-            foot.write_text('#!/bin/sh\npwd\nprintf "%s\\n" "$@"\n')
+            foot.write_text('#!/bin/sh\npwd\nfor arg do printf "%s\\n" "$arg"; done\n')
             foot.chmod(0o755)
             env = dict(os.environ, HOME=str(home), SELECTED=str(selected), PATH=f'{BIN}:{tools}:/usr/bin:/bin')
             env.pop('TERMINAL', None)
@@ -63,7 +63,7 @@ class TerminalCwdTests(unittest.TestCase):
             for script, args in [('dmenu-term', []), ('dmenu-yazi', ['-e', 'yazi'])]:
                 with self.subTest(script=script):
                     result = subprocess.run([str(BIN / script)], cwd=base, env=env, capture_output=True, text=True, check=True)
-                    self.assertEqual(result.stdout.splitlines(), [str(selected), '--config', str(ROOT / 'config/foot.ini'), *args])
+                    self.assertEqual(result.stdout.splitlines(), [str(selected), *args])
 
     def test_wrapper_preserves_inherited_directory(self):
         with tempfile.TemporaryDirectory() as tmp:

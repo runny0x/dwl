@@ -106,23 +106,22 @@ class SessionTests(unittest.TestCase):
         self.tool('setsid', 'printf "%s\\n" "$@" > "$LOG"')
         result = self.run_script('wdmenu-notes')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.log.read_text().splitlines(), ['-f', 'dwl-foot', '-e', 'micro', str(notes / 'a note.md')])
+        self.assertEqual(self.log.read_text().splitlines(), ['-f', 'foot', '-e', 'micro', str(notes / 'a note.md')])
         self.log.unlink()
         self.tool('wmenu', 'exit 1')
         self.run_script('wdmenu-notes')
         self.assertFalse(self.log.exists())
 
-    def test_install_docs_name_wrapper_for_note_helpers(self):
-        install = (ROOT / 'docs/install.md').read_text()
-        self.assertIn('`dwl-foot`/micro', install)
-        self.assertNotIn('kitty/micro', install)
+    def test_session_docs_name_foot_for_helpers(self):
+        docs = (ROOT / 'session/README.md').read_text()
+        self.assertIn('`foot` by default', docs)
 
     def test_directory_terminal_defaults_to_foot_in_selected_directory(self):
         self.env.pop('TERMINAL', None)
         directory = self.home / 'my dir'
         directory.mkdir()
         self.tool('dmenu-dir', 'printf "%s\\n" "$HOME/my dir"')
-        self.tool('dwl-foot', 'pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
+        self.tool('foot', 'pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
         self.tool('kitty', 'exit 42')
         result = self.run_script('dmenu-term')
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -136,7 +135,7 @@ class SessionTests(unittest.TestCase):
         self.tool('fd', 'printf "my dir\\n"')
         self.tool('wmenu', 'printf "my dir\\n"')
         self.tool('kitty', 'exit 42')
-        self.tool('dwl-foot', 'pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
+        self.tool('foot', 'pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
         result = self.run_script('dmenu-yazi')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text().splitlines(), [str(directory), '-e', 'yazi'])
@@ -159,7 +158,7 @@ class SessionTests(unittest.TestCase):
     def test_terminal_helpers_preserve_shell_environment_and_cancel(self):
         self.env.pop('TERMINAL', None)
         self.env['SHELL'] = '/usr/bin/fish'
-        self.tool('dwl-foot', 'printf "%s\\n" "$SHELL" > "$LOG"')
+        self.tool('foot', 'printf "%s\\n" "$SHELL" > "$LOG"')
         self.tool('dmenu-dir', 'printf "%s\\n" "$HOME"')
         for script in ('dmenu-term', 'dmenu-yazi'):
             with self.subTest(script=script):
@@ -181,7 +180,7 @@ class SessionTests(unittest.TestCase):
         self.tool('setsid', 'printf "%s\\n" "$@" > "$LOG"')
         result = self.run_script('wdmenu-notes')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.log.read_text().splitlines(), ['-f', 'dwl-foot', '-e', 'micro', str(notes / 'new note.md')])
+        self.assertEqual(self.log.read_text().splitlines(), ['-f', 'foot', '-e', 'micro', str(notes / 'new note.md')])
 
     def test_power_menu_requires_confirmation(self):
         self.tool('wmenu', 'if [ "$*" = "-i -l 3 -p Power Menu" ]; then printf " shutdown\\n"; else printf "no\\n"; fi')

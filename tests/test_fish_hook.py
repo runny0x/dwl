@@ -1,4 +1,6 @@
 import os
+import fcntl
+import termios
 import pathlib
 import pty
 import select
@@ -8,7 +10,8 @@ import time
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-WRAPPER = ROOT / 'session/bin/dwl-foot-fish'
+WRAPPER = 'fish'
+HOOK = ROOT / 'session/templates/foot-osc133.fish'
 C = b'\x1b]133;C\x1b\\'
 D = b'\x1b]133;D\x1b\\'
 
@@ -18,17 +21,25 @@ class FishHook(unittest.TestCase):
             home = pathlib.Path(tmp)
             config = home / '.config/fish'
             config.mkdir(parents=True)
+            (config / 'conf.d').mkdir()
+            (config / 'conf.d/foot-osc133.fish').write_text(HOOK.read_text())
             (config / 'config.fish').write_text('function fish_prompt; printf "PROMPT:%s> " $status; end\nset -g fish_greeting\nprintf "STARTUP-OK\\n"\n')
-            env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(home / '.config'), XDG_DATA_HOME=str(home / '.local/share'), XDG_STATE_HOME=str(home / '.local/state'), TERM='dumb')
+            env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(home / '.config'), XDG_DATA_HOME=str(home / '.local/share'), XDG_STATE_HOME=str(home / '.local/state'), TERM='dumb', TERM_PROGRAM='foot')
             master, slave = pty.openpty()
-            proc = subprocess.Popen([str(WRAPPER)], stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
+            def controlling_tty():
+                os.setsid()
+                fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+            proc = subprocess.Popen([str(WRAPPER), '-i'], stdin=slave, stdout=slave, stderr=slave, env=env, preexec_fn=controlling_tty)
             os.close(slave)
             def read_until(token):
                 result = b''
                 deadline = time.monotonic() + 8
                 while token not in result and time.monotonic() < deadline:
                     if select.select([master], [], [], 0.1)[0]:
-                        result += os.read(master, 65536)
+                        try:
+                            result += os.read(master, 65536)
+                        except OSError:
+                            self.fail(f'fish exited: {result!r}')
                 self.assertIn(token, result, repr(result))
                 return result
             try:

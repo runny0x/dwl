@@ -16,7 +16,7 @@ class FootPort(unittest.TestCase):
             prefix = pathlib.Path(tmp) / 'prefix with spaces'
             subprocess.run(['make', '-C', str(ROOT), 'PREFIX=' + str(prefix), 'install'], check=True, capture_output=True)
             self.assertEqual((prefix/'share/dwl/foot.ini').read_bytes(), (ROOT/'config/foot.ini').read_bytes())
-            self.assertIn('shell=dwl-foot-fish', (prefix/'share/dwl/foot.ini').read_text())
+            self.assertIn('shell=fish', (prefix/'share/dwl/foot.ini').read_text())
             self.assertTrue((prefix/'bin/dwl-foot-fish').is_file())
             fake = pathlib.Path(tmp)/'fake'; fake.mkdir()
             (fake/'foot').write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nprintf "PATH=%s\\n" "$PATH" >&2\n')
