@@ -1,0 +1,3 @@
+#!/bin/sh
+# dmenu-yazy
+dir=$(dmenu-dir) && cd "$dir" && exec "${TERMINAL:-kitty}" -e yazi

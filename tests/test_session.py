@@ -28,6 +28,60 @@ class SessionTests(unittest.TestCase):
             self.fail(f'missing script {path}')
         return subprocess.run([str(path), *args], env=self.env, capture_output=True)
 
+    def test_native_menus_keep_selection_and_cancel_behavior(self):
+        notes = self.home / 'documents/notes'
+        notes.mkdir(parents=True)
+        (notes / 'a note.md').touch()
+        self.tool('wmenu', 'printf "a note.md\\n"')
+        self.tool('setsid', 'printf "%s\\n" "$@" > "$LOG"')
+        result = self.run_script('wdmenu-notes')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(str(notes / 'a note.md'), self.log.read_text())
+        self.log.unlink()
+        self.tool('wmenu', 'exit 1')
+        self.run_script('wdmenu-notes')
+        self.assertFalse(self.log.exists())
+
+    def test_power_menu_requires_confirmation(self):
+        self.tool('wmenu', 'if [ "$*" = "-i -l 3 -p Power Menu" ]; then printf " shutdown\\n"; else printf "no\\n"; fi')
+        self.tool('sudo', 'echo called > "$LOG"')
+        self.run_script('wdmenu-sys')
+        self.assertFalse(self.log.exists())
+
+    def test_clipp_uses_wayland_socket_and_forwards_arguments(self):
+        self.env.pop('WAYLAND_DISPLAY', None)
+        self.env['WAYLAND_SOCKET'] = '7'
+        self.tool('wl-copy', 'printf "%s\\n" "$*" > "$LOG"')
+        script = ROOT / 'session/templates/clipp.fish'
+        result = subprocess.run(['fish', '-c', f'source {script}; clipp --type text/plain'], env=self.env, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), '--type text/plain\n')
+
+    def test_native_directory_and_cheatsheet_menus(self):
+        self.env['PATH'] = str(BIN) + ':' + self.env['PATH']
+        (self.home / 'my dir').mkdir()
+        self.tool('fd', 'printf "my dir\\n"')
+        self.tool('wmenu', 'printf "my dir\\n"')
+        result = self.run_script('dmenu-dir')
+        self.assertEqual(result.stdout.decode().strip(), str(self.home / 'my dir'))
+        self.tool('wmenu', 'printf "reference.pdf\\n"')
+        self.tool('zathura', 'printf "%s\\n" "$1" > "$LOG"')
+        self.assertEqual(self.run_script('wdmenu-cheatsheets').returncode, 0)
+        self.assertEqual(self.log.read_text().strip(), str(self.home / '.config/cheatsheets/reference.pdf'))
+
+    def test_native_run_and_music_menus(self):
+        self.tool('dmenu_path', 'printf "example\\n"')
+        self.tool('wmenu', 'printf "example\\n"')
+        self.tool('setsid', 'printf "%s\\n" "$*" > "$LOG"')
+        result = self.run_script('wdmenu-run', '-l', '4')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('example', self.log.read_text())
+        self.log.unlink()
+        self.tool('wmenu', 'printf "/music/example.flac\\n"')
+        self.tool('cmus-remote', 'printf "%s\\n" "$*" > "$LOG"')
+        self.assertEqual(self.run_script('wdmenu-music').returncode, 0)
+        self.assertEqual(self.log.read_text().strip(), '-q /music/example.flac')
+
     def test_cancelled_area_preserves_clipboard(self):
         self.tool('slurp', 'exit 1')
         self.tool('wl-copy', 'echo called >> "$LOG"')

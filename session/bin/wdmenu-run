@@ -1,0 +1,3 @@
+#!/bin/sh
+cmd="$(dmenu_path | wmenu -i "$@")"
+[ -n "$cmd" ] && setsid -f /bin/sh -c "$cmd" >/dev/null 2>&1

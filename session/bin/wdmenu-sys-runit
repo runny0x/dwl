@@ -1,0 +1,33 @@
+#!/bin/sh
+
+shutdown_icon=""
+reboot_icon="󰜉"
+kill_icon="󰚌"
+
+choice="$(
+    printf "%s shutdown\n%s reboot\n%s kill\n" \
+        "$shutdown_icon" "$reboot_icon" "$kill_icon" |
+    wmenu -i -l 3 -p "Power Menu"
+)"
+
+confirm() {
+    printf "no\nyes\n" | wmenu -i -l 2 -p "Are you sure?"
+}
+
+case "$choice" in
+    "$shutdown_icon shutdown")
+        [ "$(confirm)" = "yes" ] && dbus-send --system --print-reply --dest=org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager.PowerOff boolean:true
+        ;;
+    "$reboot_icon reboot")
+        [ "$(confirm)" = "yes" ] && dbus-send --system --print-reply --dest=org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager.Reboot boolean:true
+        ;;
+    "$kill_icon kill")
+        ps -u "$USER" -o pid,comm,%cpu,%mem |
+            wmenu -i -l 10 -p "Kill:" |
+            awk '{print $1}' |
+            xargs -r kill
+        ;;
+    *)
+        exit 1
+        ;;
+esac
