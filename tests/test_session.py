@@ -1,0 +1,112 @@
+import os
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+BIN = ROOT / 'session' / 'bin'
+
+class SessionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(dir=ROOT)
+        self.addCleanup(self.tmp.cleanup)
+        self.home = pathlib.Path(self.tmp.name)
+        self.tools = self.home / 'tools'
+        self.tools.mkdir()
+        self.log = self.home / 'log'
+        self.env = dict(os.environ, HOME=str(self.home), PATH=str(self.tools) + ':/usr/bin:/bin', LOG=str(self.log), TMPDIR=str(self.home))
+
+    def tool(self, name, body):
+        path = self.tools / name
+        path.write_text('#!/bin/sh\n' + body + '\n')
+        path.chmod(0o755)
+
+    def run_script(self, name, *args):
+        path = BIN / name
+        if not path.exists():
+            self.fail(f'missing script {path}')
+        return subprocess.run([str(path), *args], env=self.env, capture_output=True)
+
+    def test_cancelled_area_preserves_clipboard(self):
+        self.tool('slurp', 'exit 1')
+        self.tool('wl-copy', 'echo called >> "$LOG"')
+        result = self.run_script('maimpick', 'area')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.log.exists())
+
+    def test_session_uses_existing_bus_or_starts_private_bus(self):
+        self.env.pop('DISPLAY', None)
+        self.env.pop('WAYLAND_DISPLAY', None)
+        self.env.pop('WAYLAND_SOCKET', None)
+        self.env['XDG_RUNTIME_DIR'] = str(self.home)
+        self.env.pop('DBUS_SESSION_BUS_ADDRESS', None)
+        self.tool('dbus-run-session', 'printf "dbus:%s:%s:%s\\n" "$*" "$XDG_SESSION_TYPE" "$XDG_CURRENT_DESKTOP" > "$LOG"')
+        self.tool('dwl', 'printf "dwl:%s\\n" "$*" > "$LOG"')
+        self.assertEqual(self.run_script('dwl-session').returncode, 0)
+        self.assertEqual(self.log.read_text(), 'dbus:-- dwl -s dwl-session-start:wayland:dwl\n')
+        self.env['DBUS_SESSION_BUS_ADDRESS'] = 'unix:path=/fake'
+        self.assertEqual(self.run_script('dwl-session').returncode, 0)
+        self.assertEqual(self.log.read_text(), 'dwl:-s dwl-session-start\n')
+
+    def test_otp_cancellation_does_not_read_or_copy_secret(self):
+        store = self.home / '.local/share/pass-otp'
+        store.mkdir(parents=True)
+        (store / 'entry.gpg').touch()
+        self.tool('wmenu', 'exit 1')
+        self.tool('pass', 'echo pass >> "$LOG"')
+        self.tool('wl-copy', 'echo copy >> "$LOG"')
+        result = self.run_script('otpmenu')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.log.exists())
+
+    def test_startup_imports_display_environment_and_sets_wallpaper(self):
+        self.env['WAYLAND_DISPLAY'] = 'wayland-test'
+        self.env['XDG_CONFIG_HOME'] = str(self.home / 'config')
+        wall = self.home / 'config' / 'wallpapers' / 'wall'
+        wall.parent.mkdir(parents=True)
+        wall.write_text('wall')
+        self.tool('dbus-update-activation-environment', 'printf "env:%s\\n" "$*" >> "$LOG"')
+        self.tool('swaybg', 'printf "wall:%s\\n" "$*" >> "$LOG"')
+        self.tool('gpg-connect-agent', 'exit 0')
+        result = self.run_script('dwl-session-start')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        log = self.log.read_text()
+        self.assertIn('WAYLAND_DISPLAY', log)
+        self.assertIn('wall:-i ' + str(wall) + ' -m fill', log)
+
+    def test_session_requires_runtime_and_refuses_nested_display(self):
+        self.env.pop('XDG_RUNTIME_DIR', None)
+        self.env.pop('DISPLAY', None)
+        self.env.pop('WAYLAND_DISPLAY', None)
+        result = self.run_script('dwl-session')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b'XDG_RUNTIME_DIR', result.stderr)
+        self.env['XDG_RUNTIME_DIR'] = str(self.home)
+        self.env['DISPLAY'] = ':99'
+        result = self.run_script('dwl-session')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b'nested', result.stderr)
+
+    def test_full_capture_uses_png_clipboard(self):
+        self.tool('grim', 'printf capture > "$1"')
+        self.tool('wl-copy', 'printf "%s\\n" "$*" > "$LOG"; cat >> "$LOG"')
+        result = self.run_script('maimpick', 'full')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), '--type image/png\ncapture')
+
+    def test_save_rejects_non_png_and_avoids_collisions(self):
+        self.tool('wl-paste', 'printf notpng')
+        self.assertNotEqual(self.run_script('maimpick', 'save').returncode, 0)
+        self.assertFalse((self.home / 'pictures').exists())
+        self.tool('wl-paste', "printf '\\211PNG\\r\\n\\032\\ncontent'")
+        self.tool('date', 'echo 20260101-120000')
+        first = self.run_script('maimpick', 'save')
+        second = self.run_script('maimpick', 'save')
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertNotEqual(first.stdout, second.stdout)
+        self.assertEqual(pathlib.Path(first.stdout.decode().strip()).read_bytes(), b'\x89PNG\r\n\x1a\ncontent')
+
+if __name__ == '__main__':
+    unittest.main()

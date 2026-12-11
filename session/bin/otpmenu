@@ -1,0 +1,9 @@
+#!/bin/sh
+# Native Wayland OTP picker. Clipboard persists until replaced, as on X11.
+export PASSWORD_STORE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/pass-otp"
+[ -d "$PASSWORD_STORE_DIR" ] || { echo 'otpmenu: password store not found' >&2; exit 1; }
+entry=$(cd "$PASSWORD_STORE_DIR" && find . -type f -name '*.gpg' | sed 's#^\./##; s#\.gpg$##' | sort | wmenu -i -p 'OTP:') || exit 0
+[ -n "$entry" ] || exit 0
+code=$(pass otp "$entry") || exit 1
+[ -n "$code" ] || exit 1
+printf '%s' "$code" | wl-copy --type text/plain

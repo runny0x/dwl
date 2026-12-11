@@ -1,0 +1,40 @@
+#!/bin/bash
+# Native Wayland replacement; capture completes before clipboard ownership changes.
+set -euo pipefail
+umask 077
+mode=${1:-area}
+case "$mode" in full|area|save) ;; *) echo 'Usage: maimpick [full|area|save]' >&2; exit 2;; esac
+tmp=$(mktemp)
+trap 'rm -f -- "$tmp" "${staged:-}"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+if [[ $mode != save ]]; then
+    if [[ $mode == area ]]; then
+        geometry=$(slurp) || exit 1
+        [[ -n $geometry ]] || exit 1
+        grim -g "$geometry" "$tmp" || exit 1
+    else
+        grim "$tmp" || exit 1
+    fi
+    [[ -s $tmp ]] || exit 1
+    wl-copy --type image/png < "$tmp"
+    exit
+fi
+wl-paste --type image/png --no-newline > "$tmp" || exit 1
+[[ $(od -An -tx1 -N8 "$tmp" | tr -d ' \n') == 89504e470d0a1a0a ]] || exit 1
+directory="$HOME/pictures/screenshots"
+mkdir -p -- "$directory"
+staged=$(mktemp "$directory/.screenshot-XXXXXXXX")
+cat -- "$tmp" > "$staged"
+base="$directory/screenshot-$(date +%Y%m%d-%H%M%S)"
+target="$base.png"
+index=0
+while ! ln -- "$staged" "$target" 2>/dev/null; do
+    if [[ ! -e $target && ! -L $target ]]; then
+        printf 'Cannot save screenshot: %s\n' "$target" >&2
+        exit 1
+    fi
+    index=$((index + 1))
+    target="$base-$index.png"
+done
+printf '%s\n' "$target"
