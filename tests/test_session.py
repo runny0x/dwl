@@ -246,7 +246,7 @@ class SessionTests(unittest.TestCase):
     def test_cancelled_area_preserves_clipboard(self):
         self.tool('slurp', 'exit 1')
         self.tool('wl-copy', 'echo called >> "$LOG"')
-        result = self.run_script('maimpick', 'area')
+        result = self.run_script('dwl-screenshot', 'area')
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.log.exists())
 
@@ -306,7 +306,7 @@ class SessionTests(unittest.TestCase):
     def test_full_capture_uses_png_clipboard(self):
         self.tool('grim', 'printf capture > "$1"')
         self.tool('wl-copy', 'printf "%s\\n" "$*" > "$LOG"; cat >> "$LOG"')
-        result = self.run_script('maimpick', 'full')
+        result = self.run_script('dwl-screenshot', 'full')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text(), '--type image/png\ncapture')
 
@@ -314,7 +314,7 @@ class SessionTests(unittest.TestCase):
         self.tool('slurp', 'printf "%s\\n" "-10,20 300x200"')
         self.tool('grim', 'printf "%s\\n" "$1" "$2" > "$LOG.grim"; printf capture > "$3"')
         self.tool('wl-copy', 'printf "%s\\n" "$*" > "$LOG"; cat >> "$LOG"')
-        result = self.run_script('maimpick', 'area')
+        result = self.run_script('dwl-screenshot', 'area')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(pathlib.Path(str(self.log) + '.grim').read_text().splitlines(), ['-g', '-10,20 300x200'])
         self.assertEqual(self.log.read_text(), '--type image/png\ncapture')
@@ -326,7 +326,7 @@ class SessionTests(unittest.TestCase):
             for body in ('exit 1', 'exit 0'):
                 with self.subTest(mode=mode, grim=body):
                     self.tool('grim', body)
-                    result = self.run_script('maimpick', mode)
+                    result = self.run_script('dwl-screenshot', mode)
                     self.assertNotEqual(result.returncode, 0)
                     self.assertFalse(self.log.exists())
 
@@ -336,16 +336,16 @@ class SessionTests(unittest.TestCase):
         self.tool('wl-copy', 'exit 42')
         for mode in ('full', 'area'):
             with self.subTest(mode=mode):
-                self.assertEqual(self.run_script('maimpick', mode).returncode, 42)
+                self.assertEqual(self.run_script('dwl-screenshot', mode).returncode, 42)
 
     def test_save_rejects_non_png_and_avoids_collisions(self):
         self.tool('wl-paste', 'printf notpng')
-        self.assertNotEqual(self.run_script('maimpick', 'save').returncode, 0)
+        self.assertNotEqual(self.run_script('dwl-screenshot', 'save').returncode, 0)
         self.assertFalse((self.home / 'pictures').exists())
         self.tool('wl-paste', "printf '\\211PNG\\r\\n\\032\\ncontent'")
         self.tool('date', 'echo 20260101-120000')
-        first = self.run_script('maimpick', 'save')
-        second = self.run_script('maimpick', 'save')
+        first = self.run_script('dwl-screenshot', 'save')
+        second = self.run_script('dwl-screenshot', 'save')
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertNotEqual(first.stdout, second.stdout)

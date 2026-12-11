@@ -25,7 +25,7 @@ class BindingsTest(unittest.TestCase):
 
     def test_screenshots(self):
         for mode in ('full', 'area', 'save'):
-            self.assertIn('maimpick ' + mode, CONFIG)
+            self.assertIn('dwl-screenshot ' + mode, CONFIG)
 
 if __name__ == '__main__':
     unittest.main()
