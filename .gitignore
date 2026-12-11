@@ -6,4 +6,5 @@ dwl
 config.h
 tests/dwl-headless
 tests/dwl-sanitizer
+tests/scratch-instrument
 .trial/
