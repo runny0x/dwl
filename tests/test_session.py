@@ -80,6 +80,11 @@ class SessionTests(unittest.TestCase):
         self.run_script('wdmenu-notes')
         self.assertFalse(self.log.exists())
 
+    def test_install_docs_name_wrapper_for_note_helpers(self):
+        install = (ROOT / 'docs/install.md').read_text()
+        self.assertIn('`dwl-foot`/micro', install)
+        self.assertNotIn('kitty/micro', install)
+
     def test_directory_terminal_defaults_to_foot_in_selected_directory(self):
         self.env.pop('TERMINAL', None)
         directory = self.home / 'my dir'
@@ -118,6 +123,24 @@ class SessionTests(unittest.TestCase):
                 result = self.run_script(script)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(self.log.read_text().splitlines(), [str(directory), *args])
+
+    def test_terminal_helpers_preserve_shell_environment_and_cancel(self):
+        self.env.pop('TERMINAL', None)
+        self.env['SHELL'] = '/usr/bin/fish'
+        self.tool('dwl-foot', 'printf "%s\\n" "$SHELL" > "$LOG"')
+        self.tool('dmenu-dir', 'printf "%s\\n" "$HOME"')
+        for script in ('dmenu-term', 'dmenu-yazi'):
+            with self.subTest(script=script):
+                result = self.run_script(script)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.log.read_text(), '/usr/bin/fish\n')
+                self.log.unlink()
+        self.tool('dmenu-dir', 'exit 1')
+        self.tool('wmenu', 'exit 1')
+        for script in ('dmenu-term', 'dmenu-yazi', 'dmenu-yazy'):
+            with self.subTest(script=script):
+                self.run_script(script)
+                self.assertFalse(self.log.exists())
 
     def test_new_note_uses_wrapper_and_preserves_name(self):
         notes = self.home / 'documents/notes'
