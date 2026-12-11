@@ -183,6 +183,7 @@ static const Key keys[] = {
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Right,       shifttag,         {.i = +1} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_l,           shifttag,         {.i = +1} },
 	{ MODKEY,                    XKB_KEY_backslash,   view,             {0} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_backslash,   togglebar,        {0} },
 	{ MODKEY,                    XKB_KEY_j,           focusstack,       {.i = +1} },
 	{ MODKEY,                    XKB_KEY_k,           focusstack,       {.i = -1} },
 	{ MODKEY,                    XKB_KEY_o,           incnmaster,       {.i = +1} },

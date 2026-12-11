@@ -17,6 +17,9 @@ class BindingsTest(unittest.TestCase):
         for name in ('desktop', 'laptop'):
             self.assertTrue((ROOT / 'config' / ('machine-' + name + '.h')).is_file())
 
+    def test_bar_keyboard_toggle(self):
+        self.assertRegex(CONFIG, r'MODKEY\|WLR_MODIFIER_SHIFT\s*,\s*XKB_KEY_backslash\s*,\s*togglebar')
+
     def test_screenshots(self):
         for mode in ('full', 'area', 'save'):
             self.assertIn('maimpick ' + mode, CONFIG)
