@@ -40,7 +40,7 @@ class FootPort(unittest.TestCase):
         config = (ROOT/'config.def.h').read_text()
         self.assertIn('{ "foot",', config)
         self.assertIn('{ "spterm",', config)
-        self.assertIn('"dwl-foot", "--app-id=spterm"', config)
+        self.assertIn('"dwl-foot", "--home", "--app-id=spterm"', config)
         self.assertNotIn('SHCMD("kitty', config)
 
 if __name__ == '__main__': unittest.main()

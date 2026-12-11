@@ -141,8 +141,8 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 /* commands */
 static const char *browsercmd[] = { BROWSER_CMD, NULL };
 static const char *privatecmd[] = { BROWSER_CMD, BROWSER_PRIVATE_FLAG, NULL };
-static const char *termcmd[] = { "dwl-foot", NULL };
-static const char *scratchcmd[] = { "dwl-foot", "--app-id=spterm", NULL };
+static const char *termcmd[] = { "dwl-foot", "--home", NULL };
+static const char *scratchcmd[] = { "dwl-foot", "--home", "--app-id=spterm", NULL };
 static const char *menucmd[] = { "wdmenu-run", NULL };
 
 static const Key keys[] = {
@@ -154,8 +154,8 @@ static const Key keys[] = {
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_b,           spawn,            {.v = privatecmd} },
 	{ MODKEY,                    XKB_KEY_Delete,      spawn,            SHCMD(POWER_MENU) },
 	MACHINE_BRIGHTNESS_KEYS
-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_w,           spawn,            SHCMD("dwl-foot nmtui") },
-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_r,           spawn,            SHCMD("dwl-foot htop") },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_w,           spawn,            SHCMD("dwl-foot --home nmtui") },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_r,           spawn,            SHCMD("dwl-foot --home htop") },
 	{ MODKEY,                    XKB_KEY_F1,           spawn,            SHCMD("wdmenu-cheatsheets") },
 	{ 0,                         XKB_KEY_Print,        spawn,            SHCMD("maimpick full") },
 	{ WLR_MODIFIER_SHIFT,        XKB_KEY_Print,        spawn,            SHCMD("maimpick area") },

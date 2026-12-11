@@ -14,6 +14,11 @@ else
     exit 1
 fi
 configdir=$(CDPATH= cd -- "$(dirname -- "$config")" && pwd -P)
+# Only compositor shortcuts opt in; callers may intentionally select a cwd.
+if [ "${1-}" = --home ]; then
+    shift
+    cd -- "${HOME:?dwl-foot: HOME is not set}"
+fi
 PATH="$bindir:$PATH"
 export PATH
 exec foot --config "$configdir/foot.ini" "$@"
