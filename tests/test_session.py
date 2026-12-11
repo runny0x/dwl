@@ -310,6 +310,34 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text(), '--type image/png\ncapture')
 
+    def test_area_capture_passes_selection_and_copies_png(self):
+        self.tool('slurp', 'printf "%s\\n" "-10,20 300x200"')
+        self.tool('grim', 'printf "%s\\n" "$1" "$2" > "$LOG.grim"; printf capture > "$3"')
+        self.tool('wl-copy', 'printf "%s\\n" "$*" > "$LOG"; cat >> "$LOG"')
+        result = self.run_script('maimpick', 'area')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(pathlib.Path(str(self.log) + '.grim').read_text().splitlines(), ['-g', '-10,20 300x200'])
+        self.assertEqual(self.log.read_text(), '--type image/png\ncapture')
+
+    def test_capture_failure_or_empty_output_preserves_clipboard(self):
+        self.tool('slurp', 'printf "1,2 30x40\\n"')
+        self.tool('wl-copy', 'echo called >> "$LOG"')
+        for mode in ('full', 'area'):
+            for body in ('exit 1', 'exit 0'):
+                with self.subTest(mode=mode, grim=body):
+                    self.tool('grim', body)
+                    result = self.run_script('maimpick', mode)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(self.log.exists())
+
+    def test_clipboard_failure_is_reported_for_both_capture_modes(self):
+        self.tool('slurp', 'printf "1,2 30x40\\n"')
+        self.tool('grim', 'for last do :; done; printf capture > "$last"')
+        self.tool('wl-copy', 'exit 42')
+        for mode in ('full', 'area'):
+            with self.subTest(mode=mode):
+                self.assertEqual(self.run_script('maimpick', mode).returncode, 42)
+
     def test_save_rejects_non_png_and_avoids_collisions(self):
         self.tool('wl-paste', 'printf notpng')
         self.assertNotEqual(self.run_script('maimpick', 'save').returncode, 0)
