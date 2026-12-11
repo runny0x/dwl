@@ -81,7 +81,7 @@
 
 /* macros */
 #define CLEANMASK(mask)         (mask & ~WLR_MODIFIER_CAPS)
-#define VISIBLEON(C, M)         ((M) && (C)->mon == (M) && ((C)->tags & (M)->tagset[(M)->seltags]))
+#define VISIBLEON(C, M)         ((M) && (C)->mon == (M) && wm_client_visible((C)->isscratch, (C)->scratchshown, (C)->issticky, (C)->tags, (M)->tagset[(M)->seltags]))
 #define TAGMASK                 ((1u << TAGCOUNT) - 1)
 #define LISTEN(E, L, H)         wl_signal_add((E), ((L)->notify = (H), (L)))
 #define LISTEN_STATIC(E, H)     do { struct wl_listener *_l = ecalloc(1, sizeof(*_l)); _l->notify = (H); wl_signal_add((E), _l); } while (0)
@@ -159,7 +159,7 @@ typedef struct {
 #endif
 	unsigned int bw;
 	uint32_t tags;
-	int isfloating, isurgent, isfullscreen;
+	int isfloating, isurgent, isfullscreen, issticky, isscratch, scratchshown;
 } Client;
 
 typedef struct {
@@ -265,6 +265,12 @@ typedef struct {
 static void applybounds(Client *c, struct wlr_box *bbox);
 static void applyrules(Client *c);
 static void arrange(Monitor *m);
+static void bstack(Monitor *m);
+static void deck(Monitor *m);
+static void spiral(Monitor *m);
+static void dwindle(Monitor *m);
+static void centeredmaster(Monitor *m);
+static void layoutrows(Monitor *m, int mode);
 static void arrangelayer(Monitor *m, struct wl_list *list,
 		struct wlr_box *usable_area, int exclusive);
 static void arrangelayers(Monitor *m);
@@ -317,6 +323,8 @@ static void incrgaps(const Arg *arg);
 static void defaultgaps(const Arg *arg);
 static void togglegaps(const Arg *arg);
 static void togglesmartgaps(const Arg *arg);
+static void togglesticky(const Arg *arg);
+static void togglescratch(const Arg *arg);
 static void inputdevice(struct wl_listener *listener, void *data);
 static const Key *keybinding(uint32_t mods, xkb_keysym_t sym);
 static void keypress(struct wl_listener *listener, void *data);
@@ -534,6 +542,10 @@ applyrules(Client *c)
 
 	appid = client_get_appid(c);
 	title = client_get_title(c);
+	if (!strcmp(appid, "spterm")) {
+		c->isscratch = c->scratchshown = 1;
+		c->isfloating = 1;
+	}
 
 	for (r = rules; r < END(rules); r++) {
 		if ((!r->title || strstr(title, r->title))
@@ -2893,6 +2905,78 @@ tagmon(const Arg *arg)
 void
 tile(Monitor *m)
 {
+	layoutrows(m, 0);
+}
+
+void
+togglesticky(const Arg *arg)
+{
+	Client *c = focustop(selmon);
+	if (!c)
+		return;
+	c->issticky = !c->issticky;
+	arrange(selmon);
+	printstatus();
+}
+
+void
+togglescratch(const Arg *arg)
+{
+	Client *c;
+	if (!selmon)
+		return;
+	wl_list_for_each(c, &clients, link) {
+		if (!c->isscratch)
+			continue;
+		if (c->mon == selmon && c->scratchshown) {
+			c->scratchshown = 0;
+			focusclient(focustop(selmon), 1);
+			arrange(selmon);
+		} else {
+			c->scratchshown = 1;
+			setmon(c, selmon, 0);
+			arrange(selmon);
+			focusclient(c, 1);
+		}
+		printstatus();
+		return;
+	}
+	spawn(arg);
+}
+
+void
+bstack(Monitor *m)
+{
+	layoutrows(m, 1);
+}
+
+void
+deck(Monitor *m)
+{
+	layoutrows(m, 2);
+}
+
+void
+spiral(Monitor *m)
+{
+	layoutrows(m, 3);
+}
+
+void
+dwindle(Monitor *m)
+{
+	layoutrows(m, 4);
+}
+
+void
+centeredmaster(Monitor *m)
+{
+	layoutrows(m, 5);
+}
+
+void
+layoutrows(Monitor *m, int mode)
+{
 	int i, n = 0;
 	Client *c;
 	struct wm_box b, area = {m->w.x, m->w.y, m->w.width, m->w.height};
@@ -2909,7 +2993,11 @@ tile(Monitor *m)
 	wl_list_for_each(c, &clients, link) {
 		if (!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
 			continue;
-		b = wm_tile(area, gaps, n, m->nmaster, m->mfact, i);
+		b = mode == 1 ? wm_bstack(area, gaps, n, m->nmaster, m->mfact, i)
+			: mode == 2 ? wm_deck(area, gaps, n, m->nmaster, m->mfact, i)
+			: mode == 5 ? wm_centered(area, gaps, n, m->nmaster, m->mfact, i)
+			: mode >= 3 ? wm_fibonacci(area, gaps, n, m->mfact, i, mode == 4, c->bw)
+			: wm_tile(area, gaps, n, m->nmaster, m->mfact, i);
 		resize(c, (struct wlr_box){b.x, b.y, MAX(1, b.width), MAX(1, b.height)}, 0);
 		i++;
 	}

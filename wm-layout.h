@@ -5,6 +5,18 @@
 struct wm_box { int x, y, width, height; };
 struct wm_gaps { int oh, ov, ih, iv; };
 
+static int
+wm_visible(int sticky, unsigned int tags, unsigned int view)
+{
+	return sticky || (tags & view) != 0;
+}
+
+static int
+wm_client_visible(int scratch, int shown, int sticky, unsigned int tags, unsigned int view)
+{
+	return scratch ? shown : wm_visible(sticky, tags, view);
+}
+
 static struct wm_gaps
 wm_adjust_gaps(struct wm_gaps g, int delta)
 {
@@ -49,5 +61,87 @@ wm_tile(struct wm_box a, struct wm_gaps g, int n, int nmaster, float mfact, int 
 	b.width = i < masters ? mw : sw;
 	b.height = base + (index < extra);
 	return b;
+}
+
+/* bstack is tile transposed: master row on top, stack row below. */
+static struct wm_box
+wm_bstack(struct wm_box a, struct wm_gaps g, int n, int nmaster, float mfact, int i)
+{
+	struct wm_box t = wm_tile((struct wm_box){a.y, a.x, a.height, a.width},
+			(struct wm_gaps){g.ov, g.oh, g.iv, g.ih}, n, nmaster, mfact, i);
+	return (struct wm_box){t.y, t.x, t.height, t.width};
+}
+
+static struct wm_box
+wm_deck(struct wm_box a, struct wm_gaps g, int n, int nmaster, float mfact, int i)
+{
+	struct wm_box b = wm_tile(a, g, n, nmaster, mfact, i);
+	if (i >= nmaster) {
+		b.y = a.y + g.oh;
+		b.height = a.height - 2 * g.oh;
+	}
+	return b;
+}
+
+/* Master in the middle; alternating stack clients go right, then left. */
+static struct wm_box
+wm_centered(struct wm_box a, struct wm_gaps g, int n, int nmaster, float mfact, int i)
+{
+	int masters = nmaster < n ? nmaster : n;
+	int stacks = n - masters, x = a.x + g.ov, w = a.width - 2 * g.ov;
+	int mw = w, side = 0, count, index, available, base, extra;
+	if (!masters) masters = n, stacks = 0;
+	if (stacks) {
+		if (stacks > 1) {
+			mw = (int)((w - 2 * g.iv) * mfact);
+			side = (w - mw - 2 * g.iv) / 2;
+		} else {
+			mw = (int)((w - g.iv) * mfact);
+			side = w - mw - g.iv;
+		}
+	}
+	if (i < masters) {
+		count = masters; index = i;
+		if (stacks > 1) x += side + g.iv;
+		w = mw;
+	} else {
+		index = (i - masters) / 2;
+		count = (stacks + ((i - masters) % 2 ? 0 : 1)) / 2;
+		if ((i - masters) % 2 == 0) x += (stacks > 1 ? side + g.iv : 0) + mw + g.iv;
+		w = side;
+	}
+	available = a.height - 2 * g.oh - g.ih * (count - 1);
+	base = available / count; extra = available % count;
+	return (struct wm_box){x, a.y + g.oh + index * (base + g.ih) + (index < extra ? index : extra),
+		w, base + (index < extra)};
+}
+
+/* Adapted from the configured dwm vanitygaps Fibonacci layout. */
+static struct wm_box
+wm_fibonacci(struct wm_box a, struct wm_gaps g, int n, float mfact,
+		int target, int dwindle, int border)
+{
+	int i = 0, j, nx = a.x + g.ov, ny = g.oh;
+	int nw = a.width - 2 * g.ov, nh = a.height - 2 * g.oh;
+	for (j = 0; j <= target; j++) {
+		if ((i % 2 && nh / 2 > 2 * border) || (!(i % 2) && nw / 2 > 2 * border)) {
+			if (i < n - 1) {
+				if (i % 2) nh = (nh - g.ih) / 2;
+				else nw = (nw - g.iv) / 2;
+				if (i % 4 == 2 && !dwindle) nx += nw + g.iv;
+				else if (i % 4 == 3 && !dwindle) ny += nh + g.ih;
+			}
+			if (i % 4 == 0) ny += (dwindle ? 1 : -1) * (nh + g.ih);
+			else if (i % 4 == 1) nx += nw + g.iv;
+			else if (i % 4 == 2) ny += nh + g.ih;
+			else nx += (dwindle ? 1 : -1) * (nw + g.iv);
+			if (i == 0) {
+				if (n != 1) nw = (int)((a.width - 2 * g.ov - g.iv) * mfact);
+				ny = a.y + g.oh;
+			} else if (i == 1) nw = a.width - nw - g.iv - 2 * g.ov;
+			i++;
+		}
+	}
+	return (struct wm_box){nx, ny, nw, nh};
 }
 #endif

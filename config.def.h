@@ -33,6 +33,11 @@ static const Layout layouts[] = {
 	{ "[]=",      tile },
 	{ "><>",      NULL },    /* no layout function means floating behavior */
 	{ "[M]",      monocle },
+	{ "TTT",      bstack },
+	{ "[D]",      deck },
+	{ "[@]",      spiral },
+	{ "[\\]",      dwindle },
+	{ "|M|",      centeredmaster },
 };
 
 /* monitors */
@@ -116,16 +121,28 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 
 /* commands */
 static const char *termcmd[] = { "kitty", NULL };
+static const char *scratchcmd[] = { "kitty", "--class", "spterm", "--name", "spterm", NULL };
 static const char *menucmd[] = { "wmenu-run", NULL };
 
 static const Key keys[] = {
 	/* modifier                  key                  function          argument */
-	{ MODKEY,                    XKB_KEY_p,           spawn,            {.v = menucmd} },
+	{ WLR_MODIFIER_CTRL,          XKB_KEY_space,       spawn,            {.v = menucmd} },
+	{ MODKEY,                    XKB_KEY_p,           spawn,            SHCMD("passmenu") },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_p,           spawn,            SHCMD("otpmenu") },
+	{ MODKEY,                    XKB_KEY_b,           spawn,            SHCMD("firefox") },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_b,           spawn,            SHCMD("firefox --private-window") },
+	{ MODKEY,                    XKB_KEY_e,           spawn,            SHCMD("bemoji") },
+	{ MODKEY,                    XKB_KEY_n,           spawn,            SHCMD("wdmenu-notes") },
+	{ MODKEY,                    XKB_KEY_c,           spawn,            SHCMD("dmenu-term") },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_c,           spawn,            SHCMD("dmenu-yazi") },
 	{ MODKEY,                    XKB_KEY_Return,      spawn,            {.v = termcmd} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Return,      togglescratch,    {.v = scratchcmd} },
+	{ MODKEY,                    XKB_KEY_grave,       togglescratch,    {.v = scratchcmd} },
 	{ MODKEY,                    XKB_KEY_a,           togglegaps,       {0} },
+	{ MODKEY,                    XKB_KEY_s,           togglesticky,     {0} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_a,           defaultgaps,      {0} },
-	{ MODKEY,                    XKB_KEY_z,           incrgaps,         {.i = +1} },
-	{ MODKEY,                    XKB_KEY_x,           incrgaps,         {.i = -1} },
+	{ MODKEY,                    XKB_KEY_z,           incrgaps,         {.i = +3} },
+	{ MODKEY,                    XKB_KEY_x,           incrgaps,         {.i = -3} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_quotedbl,    togglesmartgaps,  {0} },
 	{ MODKEY,                    XKB_KEY_j,           focusstack,       {.i = +1} },
 	{ MODKEY,                    XKB_KEY_k,           focusstack,       {.i = -1} },
@@ -137,6 +154,11 @@ static const Key keys[] = {
 	{ MODKEY,                    XKB_KEY_Tab,         view,             {0} },
 	{ MODKEY,                    XKB_KEY_q,           killclient,       {0} },
 	{ MODKEY,                    XKB_KEY_t,           setlayout,        {.v = &layouts[0]} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_t,           setlayout,        {.v = &layouts[3]} },
+	{ MODKEY,                    XKB_KEY_u,           setlayout,        {.v = &layouts[4]} },
+	{ MODKEY,                    XKB_KEY_y,           setlayout,        {.v = &layouts[5]} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_y,           setlayout,        {.v = &layouts[6]} },
+	{ MODKEY,                    XKB_KEY_i,           setlayout,        {.v = &layouts[7]} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_f,           setlayout,        {.v = &layouts[1]} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_u,           setlayout,        {.v = &layouts[2]} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_space,       togglefloating,   {0} },
