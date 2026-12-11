@@ -48,8 +48,6 @@ xdg-shell-protocol.h:
 	$(WAYLAND_SCANNER) server-header \
 		$(WAYLAND_PROTOCOLS)/stable/xdg-shell/xdg-shell.xml $@
 
-config.h:
-	cp config.def.h $@
 clean:
 	rm -f dwl *.o *-protocol.h tests/tile_test tests/tag-shift_test tests/bar_logic_test tests/drwl-test tests/ancestry-test tests/swallow-test tests/stack-test tests/monitor-test tests/dwl-headless tests/dwl-sanitizer tests/scratch-instrument tests/pinentry-instrument
 
@@ -108,23 +106,25 @@ dist: clean
 	mkdir -p dwl-$(VERSION)/tests
 	cp tests/tile.c tests/tag-shift.c tests/bar_logic.c tests/drwl.c tests/ancestry.c tests/swallow.c tests/stack.c tests/monitor.c tests/headless.py tests/stress.py tests/scratch-geometry.py tests/scratch-instrument.c tests/pinentry-headless.py tests/pinentry-instrument.c tests/test_*.py dwl-$(VERSION)/tests/
 	cp -R config session docs dwl-$(VERSION)/
-	cp -R LICENSE* Makefile install.py CHANGELOG.md README.md client.h config.def.h \
+	@if [ -d scripts ]; then cp -R scripts dwl-$(VERSION)/; fi
+	cp -R LICENSE* Makefile CHANGELOG.md README.md client.h config.h \
 		config.mk protocols dwl.1 dwl.c ime.h util.h wm-layout.h tag-shift.h drwl.h bar_logic.h swallow.h SWALLOW.md dwl.desktop \
 		dwl-$(VERSION)
 	tar -caf dwl-$(VERSION).tar.gz dwl-$(VERSION)
 	rm -rf dwl-$(VERSION)
 
 install: dwl
-	mkdir -p $(DESTDIR)$(PREFIX)/bin
-	rm -f $(DESTDIR)$(PREFIX)/bin/dwl
-	cp -f dwl $(DESTDIR)$(PREFIX)/bin
-	chmod 755 $(DESTDIR)$(PREFIX)/bin/dwl
-	mkdir -p $(DESTDIR)$(MANDIR)/man1
-	cp -f dwl.1 $(DESTDIR)$(MANDIR)/man1
-	chmod 644 $(DESTDIR)$(MANDIR)/man1/dwl.1
-	mkdir -p $(DESTDIR)$(DATADIR)/wayland-sessions
-	cp -f dwl.desktop $(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop
-	chmod 644 $(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop
+	mkdir -p "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(MANDIR)/man1" \
+		"$(DESTDIR)$(DATADIR)/wayland-sessions" "$(DESTDIR)$(DATADIR)/dwl"
+	install -m 755 dwl session/bin/* "$(DESTDIR)$(PREFIX)/bin/"
+	@if [ -f scripts/startdwl ]; then install -m 755 scripts/startdwl "$(DESTDIR)$(PREFIX)/bin/startdwl"; fi
+	install -m 644 dwl.1 "$(DESTDIR)$(MANDIR)/man1/dwl.1"
+	install -m 644 dwl.desktop "$(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop"
+	install -m 644 config/foot.ini session/wall.png "$(DESTDIR)$(DATADIR)/dwl/"
 uninstall:
-	rm -f $(DESTDIR)$(PREFIX)/bin/dwl $(DESTDIR)$(MANDIR)/man1/dwl.1 \
-		$(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop
+	rm -f "$(DESTDIR)$(PREFIX)/bin/dwl" "$(DESTDIR)$(PREFIX)/bin/startdwl" \
+		"$(DESTDIR)$(MANDIR)/man1/dwl.1" "$(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop" \
+		"$(DESTDIR)$(DATADIR)/dwl/foot.ini" "$(DESTDIR)$(DATADIR)/dwl/wall.png"
+	@for script in session/bin/*; do rm -f "$(DESTDIR)$(PREFIX)/bin/$${script##*/}"; done
+
+.PHONY: all clean test dist install uninstall

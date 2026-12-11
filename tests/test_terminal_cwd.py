@@ -12,7 +12,7 @@ BIN = ROOT / 'session/bin'
 
 class TerminalCwdTests(unittest.TestCase):
     def test_compositor_terminal_commands_start_in_home(self):
-        config = (ROOT / 'config.def.h').read_text()
+        config = (ROOT / 'config.h').read_text()
         arrays = {}
         for name in ('termcmd', 'scratchcmd'):
             match = re.search(r'static const char \*' + name + r'\[\] = \{ (.*?) \};', config)

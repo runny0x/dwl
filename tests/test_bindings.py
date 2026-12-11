@@ -3,7 +3,7 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CONFIG = (ROOT / 'config.def.h').read_text()
+CONFIG = (ROOT / 'config.h').read_text()
 
 class BindingsTest(unittest.TestCase):
     def test_media_keys_do_not_focus_monitors(self):
