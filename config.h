@@ -142,7 +142,7 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 static const char *browsercmd[] = { BROWSER_CMD, NULL };
 static const char *privatecmd[] = { BROWSER_CMD, BROWSER_PRIVATE_FLAG, NULL };
 static const char *termcmd[] = { "/bin/sh", "-c", "exec foot -D \"$HOME\"", NULL };
-static const char *scratchcmd[] = { "/bin/sh", "-c", "exec foot -D \"$HOME\" --app-id=spterm", NULL };
+static const char *scratchcmd[] = { "/bin/sh", "-c", "exec foot -D \"$HOME\" --app-id=spterm --window-size-pixels=1600x850", NULL };
 static const char *menucmd[] = { "wdmenu-run", NULL };
 
 static const Key keys[] = {
