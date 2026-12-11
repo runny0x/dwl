@@ -74,11 +74,59 @@ class SessionTests(unittest.TestCase):
         self.tool('setsid', 'printf "%s\\n" "$@" > "$LOG"')
         result = self.run_script('wdmenu-notes')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(str(notes / 'a note.md'), self.log.read_text())
+        self.assertEqual(self.log.read_text().splitlines(), ['-f', 'dwl-foot', '-e', 'micro', str(notes / 'a note.md')])
         self.log.unlink()
         self.tool('wmenu', 'exit 1')
         self.run_script('wdmenu-notes')
         self.assertFalse(self.log.exists())
+
+    def test_directory_terminal_defaults_to_foot_in_selected_directory(self):
+        self.env.pop('TERMINAL', None)
+        directory = self.home / 'my dir'
+        directory.mkdir()
+        self.tool('dmenu-dir', 'printf "%s\\n" "$HOME/my dir"')
+        self.tool('dwl-foot', 'pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
+        self.tool('kitty', 'exit 42')
+        result = self.run_script('dmenu-term')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), [str(directory), ''])
+
+    def test_yazi_launchers_use_wrapper_and_preserve_paths(self):
+        self.env.pop('TERMINAL', None)
+        directory = self.home / 'my dir'
+        directory.mkdir()
+        self.tool('dmenu-dir', 'printf "%s\\n" "$HOME/my dir"')
+        self.tool('fd', 'printf "my dir\\n"')
+        self.tool('wmenu', 'printf "my dir\\n"')
+        self.tool('kitty', 'exit 42')
+        self.tool('dwl-foot', 'pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
+        result = self.run_script('dmenu-yazi')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), [str(directory), '-e', 'yazi'])
+        result = self.run_script('dmenu-yazy')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), [str(self.home), 'yazi', str(directory)])
+
+    def test_terminal_override_is_one_executable_and_keeps_yazi_arguments(self):
+        directory = self.home / 'my dir'
+        directory.mkdir()
+        self.env['TERMINAL'] = str(self.tools / 'my terminal')
+        self.tool('my terminal', 'pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
+        self.tool('dmenu-dir', 'printf "%s\\n" "$HOME/my dir"')
+        for script, args in [('dmenu-term', ['']), ('dmenu-yazi', ['-e', 'yazi'])]:
+            with self.subTest(script=script):
+                result = self.run_script(script)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.log.read_text().splitlines(), [str(directory), *args])
+
+    def test_new_note_uses_wrapper_and_preserves_name(self):
+        notes = self.home / 'documents/notes'
+        notes.mkdir(parents=True)
+        self.tool('wmenu', 'case "$*" in *"Enter a name"*) printf "new note\\n";; *) printf "New\\n";; esac')
+        self.tool('setsid', 'printf "%s\\n" "$@" > "$LOG"')
+        result = self.run_script('wdmenu-notes')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), ['-f', 'dwl-foot', '-e', 'micro', str(notes / 'new note.md')])
 
     def test_power_menu_requires_confirmation(self):
         self.tool('wmenu', 'if [ "$*" = "-i -l 3 -p Power Menu" ]; then printf " shutdown\\n"; else printf "no\\n"; fi')
