@@ -54,7 +54,8 @@ sudo pacman -Syu --needed base-devel pkgconf git python \
   wlroots0.20 wayland wayland-protocols libinput libxkbcommon pixman fcft tllist \
   libxcb xcb-util-wm mesa seatd dbus xorg-xwayland \
   foot fish wmenu noto-fonts noto-fonts-emoji pinentry \
-  wl-clipboard grim slurp swaybg pipewire wireplumber fd yazi micro cmus
+  wl-clipboard grim slurp swaybg pipewire wireplumber fd yazi micro cmus \
+  firefox pass zathura mpc
 ```
 
 These package names were checked against the configured Arch package database; the official `wlroots0.20` package provides the `wlroots-0.20` pkg-config interface and depends on libseat from `seatd` ([package details](https://archlinux.org/packages/extra/x86_64/wlroots0.20/)). This is a **0.20 API/ABI series pin**, not a frozen package version: Arch is rolling, so record `pacman -Q` output and preserve package archives/repositories separately if exact versions are required. If `wlroots0.20` disappears, stop and obtain a compatible 0.20 build; do not silently substitute a newer API. XWayland is enabled in the tracked build and installed here for X11 applications. Mesa is the Intel graphics stack; libseat normally uses logind on Arch. Do not install an Xorg video driver for this Wayland recipe.
