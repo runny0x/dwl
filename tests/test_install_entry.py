@@ -1,4 +1,6 @@
 import os
+import json
+import hashlib
 import pathlib
 import subprocess
 import tempfile
@@ -8,6 +10,69 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 INSTALL = ROOT / 'install.py'
 
 class InstallEntryTests(unittest.TestCase):
+    def test_legacy_manifest_preserves_files_without_known_modes(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
+            base = pathlib.Path(tmp)
+            binary = base / 'binary'
+            binary.write_bytes(b'binary')
+            prefix = base / 'prefix'
+            cmd = ['python3', str(INSTALL), '--prefix', str(prefix)]
+            subprocess.run(cmd + ['install', '--binary', str(binary)], check=True, capture_output=True)
+            manifest = prefix / '.dwl-install-manifest.json'
+            records = json.loads(manifest.read_text())
+            manifest.write_text(json.dumps({name: record['sha256'] for name, record in records.items()}))
+            result = subprocess.run(cmd + ['uninstall'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('preserved modified files', result.stdout)
+            self.assertTrue(all((prefix / name).is_file() for name in records))
+
+    def test_manifest_path_traversal_is_rejected_before_removal(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
+            base = pathlib.Path(tmp)
+            prefix = base / 'prefix'
+            prefix.mkdir()
+            outside = base / 'victim'
+            outside.write_bytes(b'victim')
+            manifest = prefix / '.dwl-install-manifest.json'
+            manifest.write_text(json.dumps({'bin/../../victim': hashlib.sha256(b'victim').hexdigest()}))
+            result = subprocess.run(['python3', str(INSTALL), '--prefix', str(prefix), 'uninstall'], capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(outside.read_bytes(), b'victim')
+            self.assertTrue(manifest.exists())
+
+    def test_refuses_untrusted_writable_ancestor(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
+            base = pathlib.Path(tmp)
+            shared = base / 'shared'
+            shared.mkdir(mode=0o777)
+            shared.chmod(0o777)
+            binary = base / 'binary'
+            binary.write_bytes(b'binary')
+            prefix = shared / 'prefix'
+            result = subprocess.run(['python3', str(INSTALL), '--prefix', str(prefix),
+                                     'install', '--binary', str(binary)], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(prefix.exists())
+
+    def test_uninstall_accepts_recorded_helper_not_in_checkout(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
+            base = pathlib.Path(tmp)
+            binary = base / 'binary'
+            binary.write_bytes(b'binary')
+            prefix = base / 'prefix'
+            cmd = ['python3', str(INSTALL), '--prefix', str(prefix)]
+            subprocess.run(cmd + ['install', '--binary', str(binary)], check=True, capture_output=True)
+            extra = prefix / 'bin/old-helper'
+            extra.write_bytes(b'old helper')
+            extra.chmod(0o755)
+            manifest = prefix / '.dwl-install-manifest.json'
+            data = json.loads(manifest.read_text())
+            data['bin/old-helper'] = {'sha256': hashlib.sha256(b'old helper').hexdigest(), 'mode': 0o755}
+            manifest.write_text(json.dumps(data))
+            result = subprocess.run(cmd + ['uninstall'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(extra.exists())
+
     def test_isolated_install_repeat_and_uninstall(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
             prefix = pathlib.Path(tmp) / 'prefix'
@@ -83,6 +148,21 @@ class InstallEntryTests(unittest.TestCase):
             (prefix / 'bin').symlink_to(outside, target_is_directory=True)
             self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
             self.assertEqual(list(outside.iterdir()), [])
+
+    def test_permission_change_is_preserved_and_repeat_install_refused(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
+            base = pathlib.Path(tmp)
+            binary = base / 'binary'
+            binary.write_bytes(b'binary')
+            prefix = base / 'prefix'
+            cmd = ['python3', str(INSTALL), '--prefix', str(prefix)]
+            subprocess.run(cmd + ['install', '--binary', str(binary)], check=True, capture_output=True)
+            target = prefix / 'bin/dwl'
+            target.chmod(0o644)
+            self.assertNotEqual(subprocess.run(cmd + ['install', '--binary', str(binary)], capture_output=True).returncode, 0)
+            subprocess.run(cmd + ['uninstall'], check=True, capture_output=True)
+            self.assertTrue(target.exists())
+            self.assertEqual(target.stat().st_mode & 0o777, 0o644)
 
     def test_uninstall_preserves_user_modified_file(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:

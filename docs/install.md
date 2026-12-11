@@ -58,11 +58,13 @@ Install into a dedicated user-owned prefix (no sudo):
 
 ```sh
 python3 install.py --prefix "$HOME/dwl-test" install
-# After testing, from this same checkout:
+# After testing, using a checkout with this installer:
 python3 install.py --prefix "$HOME/dwl-test" uninstall
 ```
 
-The entry installs the already-built binary, session helpers, launcher and manual; it does not install dependencies, register a desktop session, alter login files or start anything. It refuses existing target files and symlink components, records checksums, and allows an identical repeat install. To change the binary, uninstall first and reinstall; changed files are preserved on uninstall and require manual inspection. Directories and session logs remain. Choose a prefix not shared with another installation. The legacy upstream `make install`/`make uninstall` can overwrite or remove files and should not be used for this trial. The manifest is tied to this checkout's helper list; uninstall before changing helper names or changing checkout versions.
+The entry installs the already-built binary, session helpers, launcher and manual; it does not install dependencies, register a desktop session, alter login files or start anything. It refuses existing target files and symlink components, records checksums and permission bits, and allows an identical repeat install. To change the binary, uninstall first and reinstall; files changed in content or permissions are preserved on uninstall and require manual inspection. Uninstall uses the manifest's validated paths, not the current helper list. Old checksum-only manifests lack permission information: uninstall preserves all surviving files and removes the manifest; inspect and remove those files manually. A repeat install with an old manifest is refused. Directories and session logs remain. Choose a prefix not shared with another installation. The legacy upstream `make install`/`make uninstall` can overwrite or remove files and should not be used for this trial.
+
+Use only a dedicated prefix and trusted ancestor directories; non-sticky group/world-writable directories and directories owned by other users are refused. Checks are path-based, not an atomic directory-descriptor walk: they do **not** protect against concurrent renames, symlink swaps, or file changes by another process (including one running as the same user). Do not run while any other process can change the prefix or its ancestors, including privileged processes; stop and inspect the tree if that cannot be assured. Sticky directories are accepted only under this same no-concurrent-modification assumption. Do not run this installer with sudo.
 
 ## Non-systemd session and trial
 
@@ -91,4 +93,4 @@ Run on each real desktop/laptop target, with an alternate VT and X11 recovery av
 
 ## Rollback
 
-Exit dwl (default Super+Shift+q), switch back to the untouched X11 VT or log in and launch the original X11 session. Run `python3 install.py --prefix "$HOME/dwl-test" uninstall` from the same checkout; inspect any reported preserved files and remove them only if appropriate. Logs and directories remain. The trial does not modify fish login; if you independently installed an optional template, restore its backup from another VT. Never run the legacy make uninstall on a shared prefix.
+Exit dwl (default Super+Shift+q), switch back to the untouched X11 VT or log in and launch the original X11 session. Run `python3 install.py --prefix "$HOME/dwl-test" uninstall` using this installer; inspect any reported preserved files and remove them only if appropriate. Logs and directories remain. The trial does not modify fish login; if you independently installed an optional template, restore its backup from another VT. Never run the legacy make uninstall on a shared prefix.

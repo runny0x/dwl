@@ -44,12 +44,21 @@ def digest(data):
 
 
 def check_path(path):
-    # Never follow an existing symlink anywhere in the target path.
+    # This is a preflight, not a defense against concurrent path changes.
     current = Path(path.anchor)
     for component in path.parts[1:]:
         current /= component
-        if current.is_symlink():
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(info.st_mode):
             raise ValueError(f'symlink in target path: {current}')
+        if stat.S_ISDIR(info.st_mode):
+            if info.st_uid not in (0, os.geteuid()):
+                raise ValueError(f'untrusted directory owner: {current}')
+            if info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX:
+                raise ValueError(f'untrusted writable directory: {current}')
 
 
 def contents(binary):
@@ -69,10 +78,18 @@ def read_manifest(prefix):
     if not path.is_file():
         raise ValueError('manifest is not a regular file')
     data = json.loads(path.read_text())
-    allowed = {'bin/dwl', 'bin/dwl-tty', 'share/man/man1/dwl.1'} | {
-        'bin/' + p.name for p in (ROOT / 'session/bin').iterdir() if p.is_file() and not p.is_symlink()}
-    if not isinstance(data, dict) or set(data) != allowed or any(
-            not isinstance(v, str) or len(v) != 64 or any(c not in '0123456789abcdef' for c in v)
+    def valid_name(name):
+        if not isinstance(name, str):
+            return False
+        parts = name.split('/')
+        return (name == 'share/man/man1/dwl.1' or
+                (len(parts) == 2 and parts[0] == 'bin' and
+                 parts[1] not in ('', '.', '..') and '\x00' not in parts[1]))
+    def valid_hash(value):
+        return isinstance(value, str) and len(value) == 64 and all(c in '0123456789abcdef' for c in value)
+    if not isinstance(data, dict) or not data or not all(valid_name(k) for k in data) or any(
+            not (valid_hash(v) or (isinstance(v, dict) and set(v) == {'sha256', 'mode'}
+                 and valid_hash(v['sha256']) and type(v['mode']) is int and 0 <= v['mode'] <= 0o7777))
             for v in data.values()):
         raise ValueError('invalid manifest; refusing to act')
     return data
@@ -84,12 +101,13 @@ def regular_digest(path):
         return None
     if not stat.S_ISREG(path.lstat().st_mode):
         raise ValueError(f'not a regular file: {path}')
-    return digest(path.read_bytes())
+    return {'sha256': digest(path.read_bytes()), 'mode': stat.S_IMODE(path.stat().st_mode)}
 
 
 def install(prefix, binary):
     files = contents(binary)
-    expected = {name: digest(value[0]) for name, value in files.items()}
+    expected = {name: {'sha256': digest(data), 'mode': mode}
+                for name, (data, mode) in files.items()}
     check_path(prefix)
     previous = read_manifest(prefix)
     if previous is not None:
