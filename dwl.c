@@ -1458,6 +1458,7 @@ createmon(struct wl_listener *listener, void *data)
 	const MonitorRule *r;
 	size_t i;
 	struct wlr_output_state state;
+	struct wlr_output_mode *mode, *preferred;
 	Monitor *m;
 
 	if (!wlr_output_init_render(wlr_output, alloc, drw))
@@ -1488,11 +1489,21 @@ createmon(struct wl_listener *listener, void *data)
 		}
 	}
 
-	/* The mode is a tuple of (width, height, refresh rate), and each
-	 * monitor supports only a specific set of modes. We just pick the
-	 * monitor's preferred mode; a more sophisticated compositor would let
-	 * the user configure it. */
-	wlr_output_state_set_mode(&state, wlr_output_preferred_mode(wlr_output));
+	/* Prefer the highest refresh rate at the preferred resolution. */
+	preferred = wlr_output_preferred_mode(wlr_output);
+
+	if (preferred) {
+	    if (prefer_highest_refresh) {
+	        wl_list_for_each(mode, &wlr_output->modes, link) {
+	            if (mode->width == preferred->width &&
+	                mode->height == preferred->height &&
+	                mode->refresh > preferred->refresh)
+	                preferred = mode;
+	        }
+	    }
+	
+	    wlr_output_state_set_mode(&state, preferred);
+	}
 
 	/* Set up event listeners */
 	LISTEN(&wlr_output->events.frame, &m->frame, rendermon);
