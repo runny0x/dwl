@@ -47,7 +47,14 @@ class InstallEntryTests(unittest.TestCase):
             swaybg.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$LOG"\n')
             swaybg.chmod(0o755)
             log = base / 'log'
-            env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(base / 'config'), PATH=str(tools) + ':/usr/bin:/bin', LOG=str(log))
+            # A running startdwl session exports its own DWL_DEFAULT_WALLPAPER.
+            # Exercise the staged fallback without contacting live session services.
+            for name in ('dbus-update-activation-environment', 'gpg-connect-agent'):
+                stub = tools / name
+                stub.write_text('#!/bin/sh\nexit 0\n')
+                stub.chmod(0o755)
+            env = dict(HOME=tmp, XDG_CONFIG_HOME=str(base / 'config'),
+                       PATH=str(tools) + ':/usr/bin:/bin', LOG=str(log))
             subprocess.run([str(base / 'usr/share/dwl/autostart')], cwd=base, env=env, check=True, capture_output=True)
             self.assertEqual(log.read_text().splitlines(), ['-i', str(base / 'usr/share/dwl/wall.png'), '-m', 'fill'])
             copied = base / 'config/dwl/autostart'
