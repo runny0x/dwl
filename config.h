@@ -3,6 +3,11 @@
                         ((hex >> 16) & 0xFF) / 255.0f, \
                         ((hex >> 8) & 0xFF) / 255.0f, \
                         (hex & 0xFF) / 255.0f }
+
+/* essentials */
+#define BROWSER_CMD "firefox"
+#define BROWSER_PRIVATE_FLAG "--private-window"
+                        
 /* appearance */
 static const int sloppyfocus               = 1;  /* focus follows mouse */
 static const int bypass_surface_visibility = 0;  /* 1 means idle inhibitors will disable idle tracking even if it's surface isn't visible  */
@@ -146,7 +151,7 @@ static const char *browsercmd[] = { BROWSER_CMD, NULL };
 static const char *privatecmd[] = { BROWSER_CMD, BROWSER_PRIVATE_FLAG, NULL };
 static const char *termcmd[] = { "/bin/sh", "-c", "exec foot -D \"$HOME\"", NULL };
 static const char *scratchcmd[] = { "/bin/sh", "-c", "exec foot -D \"$HOME\" --app-id=spterm --window-size-pixels=1600x850", NULL };
-static const char *menucmd[] = { "wdmenu-run", NULL };
+static const char *menucmd[] = { "my-menu-run", NULL };
 
 static const Key keys[] = {
 	/* modifier                  key                  function          argument */
@@ -155,11 +160,10 @@ static const Key keys[] = {
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_p,           spawn,            SHCMD("otpmenu") },
 	{ MODKEY,                    XKB_KEY_b,           spawn,            {.v = browsercmd} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_b,           spawn,            {.v = privatecmd} },
-	{ MODKEY,                    XKB_KEY_Delete,      spawn,            SHCMD(POWER_MENU) },
+	{ MODKEY,                    XKB_KEY_Delete,      spawn,            SHCMD("powermenu") },
 	MACHINE_BRIGHTNESS_KEYS
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_w,           spawn,            SHCMD("exec foot -D \"$HOME\" nmtui") },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_r,           spawn,            SHCMD("exec foot -D \"$HOME\" htop") },
-	{ MODKEY,                    XKB_KEY_F1,           spawn,            SHCMD("wdmenu-cheatsheets") },
 	{ 0,                         XKB_KEY_Print,        spawn,            SHCMD("dwl-screenshot full") },
 	{ WLR_MODIFIER_SHIFT,        XKB_KEY_Print,        spawn,            SHCMD("dwl-screenshot area") },
 	{ WLR_MODIFIER_CTRL,         XKB_KEY_Print,        spawn,            SHCMD("dwl-screenshot save") },
@@ -167,12 +171,9 @@ static const Key keys[] = {
 	{ 0, XKB_KEY_XF86AudioRaiseVolume, spawn, SHCMD("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0%- && wpctl set-volume @DEFAULT_AUDIO_SINK@ 3%+") },
 	{ 0, XKB_KEY_XF86AudioLowerVolume, spawn, SHCMD("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0%+ && wpctl set-volume @DEFAULT_AUDIO_SINK@ 3%-") },
 	{ MODKEY,                    XKB_KEY_e,           spawn,            SHCMD("bemoji") },
-	{ MODKEY,                    XKB_KEY_n,           spawn,            SHCMD("wdmenu-notes") },
-	{ MODKEY,                    XKB_KEY_c,           spawn,            SHCMD("dmenu-term") },
-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_c,           spawn,            SHCMD("dmenu-yazi") },
+	{ MODKEY,                    XKB_KEY_n,           spawn,            SHCMD("notesmenu") },
 	{ MODKEY,                    XKB_KEY_Return,      spawn,            {.v = termcmd} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Return,      togglescratch,    {.v = scratchcmd} },
-	{ MODKEY,                    XKB_KEY_grave,       togglescratch,    {.v = scratchcmd} },
 	{ MODKEY,                    XKB_KEY_a,           togglegaps,       {0} },
 	{ MODKEY,                    XKB_KEY_s,           togglesticky,     {0} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_a,           defaultgaps,      {0} },

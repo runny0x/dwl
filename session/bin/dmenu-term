@@ -1,3 +1,0 @@
-#!/bin/sh
-# dmenu-term
-dir=$(dmenu-dir) && cd "$dir" && exec "${TERMINAL:-foot}"

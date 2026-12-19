@@ -8,3 +8,7 @@ tests/dwl-headless
 tests/dwl-sanitizer
 tests/scratch-instrument
 .trial/
+
+# Python cache
+__pycache__/
+*.py[cod]

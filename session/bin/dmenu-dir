@@ -1,5 +1,0 @@
-#!/bin/sh
-# dmenu-dir: stampa la cartella scelta (percorso assoluto)
-cd "$HOME" || exit 1
-dir=$({ echo .config; echo .local; fd -t d . ; fd -H -t d . .config .local; } 2>/dev/null | wmenu -i -l 15 -p "cd:") || exit 1
-[ -n "$dir" ] && echo "$HOME/$dir"
