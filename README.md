@@ -1,8 +1,14 @@
-# dwl migration
+# dwl
 
-A customized dwl 0.9 / wlroots 0.20 Wayland compositor and desktop, migrating workflows from dwm. Configuration is the tracked `config.h`: edit it, run `make`, then `sudo make install` and restart the session. There is no custom installer. See [installation](docs/install.md) for dependencies, prefix, user configuration and safe replacement of an earlier private install.
+Personal build of dwl 0.9 for wlroots 0.20. See [dependencies and installation](docs/install.md) before building.
 
-Start manually with `startdwl` from a local login with a working seat and runtime directory; installation and tests do not automatically start a native session. Keep the existing desktop available. A native session has been reported on the current NVIDIA machine, but complete feature parity and real GPU-loss cleanup are **not established**. The future Intel workstation is a separate, unverified target. Renderer loss currently requests session termination, not proven recovery; see [renderer loss](docs/renderer-loss.md).
+```sh
+./install.sh
+```
+
+Choose **1** for desktop (`bright`), **2** for laptop (`brightnessctl`) or **q** to quit. The installer remembers the profile locally, builds as your user, then uses sudo or doas for installation under `/usr/local`. Start or restart the session manually with `startdwl` from a local login.
+
+For a build without installation, run `./install.sh --build-only`. To edit shared bindings, change `config.h`. The [machine headers](config/) define brightness shortcuts. The standard `make`, `make test` and `sudo make install` workflow remains available.
 
 - [Feature matrix](docs/feature-parity.md), [native acceptance checklist](docs/native-test-checklist.md), [hardware notes](docs/native-test-hardware.md)
 - [Session and user overrides](session/README.md), [foot](docs/foot.md), [keyboard configuration](docs/keyboard-config.md)

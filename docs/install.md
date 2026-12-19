@@ -1,6 +1,15 @@
 # Build, install and test
 
-This is the conventional source workflow: edit tracked `config.h`, build, and install with make. There is no custom installer, manifest or automatic session startup. A build and headless tests do not establish native GPU, seat, input, clipboard, portal or multi-monitor behavior. See the [feature matrix](feature-parity.md), [native checklist](native-test-checklist.md) and [renderer-loss limitation](renderer-loss.md).
+Run `./install.sh` as a regular user with GNU make. Select desktop (1) or laptop (2). The script checks build dependencies, recompiles dwl and runs the existing install target with sudo or doas. It does not install packages or start a session. Existing files in the installation prefix can be overwritten.
+
+```sh
+./install.sh --build-only laptop  # build for the T480 without elevation
+./install.sh desktop              # build and install for the desktop
+```
+
+The selection lives in `.dwl-profile.h` in this checkout, survives `make clean` and stays out of Git and source archives. Plain `make` defaults to desktop on a fresh checkout. Run the installer again to switch. The brightness commands are external. Desktop uses `bright`, laptop uses `brightnessctl`. A missing command only triggers a warning.
+
+A build and headless tests do not establish native GPU, seat, input, clipboard, portal or multi-monitor behavior. See the [feature matrix](feature-parity.md), [native checklist](native-test-checklist.md) and [renderer-loss limitation](renderer-loss.md).
 
 ## Dependencies
 
@@ -18,11 +27,11 @@ pkg-config --modversion wlroots-0.20 wayland-server xkbcommon libinput pixman-1 
 pkg-config --cflags --libs wlroots-0.20 fcft xcb xcb-icccm
 ```
 
-A usable seat provider (logind or seatd/libseat), private owned `XDG_RUNTIME_DIR`, compatible GPU driver, fonts and a D-Bus session are also needed. Other bindings and scripts call optional programs including `wpctl`, `mpc`, `pass`, `pass-otp`, `fd`, `yazi`, `micro` and a browser; install only the integrations you use. `xdg-desktop-portal`, a suitable backend, PipeWire and configuration are optional for screen sharing; installation alone does not demonstrate it works. Artix/Gentoo users should check their own repository versions, seat service and init integration; no tested recipe is claimed.
+A usable seat provider (logind or seatd/libseat), private owned `XDG_RUNTIME_DIR`, compatible GPU driver, fonts and a D-Bus session are also needed. Other bindings and scripts call optional programs including `wpctl`, `mpc`, `pass`, `pass-otp`, `bemoji`, `tmux-menu`, `micro` and a browser; install only the integrations you use. `xdg-desktop-portal`, a suitable backend, PipeWire and configuration are optional for screen sharing; installation alone does not demonstrate it works. Artix/Gentoo users should check their own repository versions, seat service and init integration; no tested recipe is claimed.
 
-The current machine uses NVIDIA: retain its working driver and verify its supported DRM/KMS configuration separately; do not replace it with an Intel-specific recipe. The future Intel machine needs its own Intel/Mesa stack and validation, without NVIDIA-specific overrides. See [hardware notes](native-test-hardware.md).
+Use the graphics drivers and seat configuration appropriate to your machine. The profile only changes brightness bindings. See [hardware notes](native-test-hardware.md).
 
-## Build and install
+## Manual build and install
 
 ```sh
 git status --short

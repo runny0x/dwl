@@ -12,3 +12,9 @@ tests/scratch-instrument
 # Python cache
 __pycache__/
 *.py[cod]
+
+# Local machine selection and test executables
+/.dwl-profile.*
+/tests/*-test
+/tests/*_test
+/tests/pinentry-instrument

@@ -1,4 +1,4 @@
-/* Desktop is the default. Define DWL_LAPTOP in CPPFLAGS for the laptop. */
+#include "../.dwl-profile.h"
 #ifdef DWL_LAPTOP
 #include "machine-laptop.h"
 #else

@@ -15,7 +15,7 @@ class SessionTests(unittest.TestCase):
         self.tools = self.home / 'tools'
         self.tools.mkdir()
         self.log = self.home / 'log'
-        self.env = dict(os.environ, HOME=str(self.home), PATH=str(self.tools) + ':/usr/bin:/bin', LOG=str(self.log), TMPDIR=str(self.home))
+        self.env = dict(os.environ, XDG_DATA_HOME=str(self.home / '.local/share'), HOME=str(self.home), PATH=str(self.tools) + ':/usr/bin:/bin', LOG=str(self.log), TMPDIR=str(self.home))
 
     def tool(self, name, body):
         path = self.tools / name
@@ -55,6 +55,7 @@ class SessionTests(unittest.TestCase):
         self.assertNotEqual(self.run_script('passmenu', '--type').returncode, 0)
         self.assertFalse(self.log.exists())
 
+    @unittest.skipUnless(os.access("/usr/bin/bemoji", os.X_OK), "requires bemoji")
     def test_bemoji_uses_native_picker_and_clipboard(self):
         self.env['WAYLAND_DISPLAY'] = 'wayland-test'
         self.env['BEMOJI_CUSTOM_LIST'] = str(self.home / 'emoji.txt')
@@ -73,119 +74,37 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text().splitlines(), ['wmenu', '--example', 'two words'])
 
-    def test_music_directory_override(self):
-        music = self.home / 'my music'
-        music.mkdir()
-        song = music / 'song.flac'
-        song.touch()
-        self.env['DWL_MUSIC_DIR'] = str(music)
-        self.tool('wmenu', 'cat')
-        self.tool('cmus-remote', 'printf "%s\\n" "$@" > "$LOG"')
-        result = self.run_script('wdmenu-music')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.log.read_text().splitlines(), ['-q', str(song)])
-
-    def test_music_default_uses_home_music_without_machine_mount(self):
-        music = self.home / 'Music'
-        music.mkdir()
-        song = music / 'default.flac'
-        song.touch()
-        self.env.pop('DWL_MUSIC_DIR', None)
-        self.env.pop('XDG_MUSIC_DIR', None)
-        self.tool('wmenu', 'cat')
-        self.tool('cmus-remote', 'printf "%s\\n" "$@" > "$LOG"')
-        result = self.run_script('wdmenu-music')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.log.read_text().splitlines(), ['-q', str(song)])
-
     def test_native_menus_keep_selection_and_cancel_behavior(self):
         notes = self.home / 'documents/notes'
         notes.mkdir(parents=True)
         (notes / 'a note.md').touch()
         self.tool('wmenu', 'printf "a note.md\\n"')
         self.tool('setsid', 'printf "%s\\n" "$@" > "$LOG"')
-        result = self.run_script('wdmenu-notes')
+        result = self.run_script('notesmenu')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text().splitlines(), ['-f', 'foot', '-e', 'micro', str(notes / 'a note.md')])
         self.log.unlink()
         self.tool('wmenu', 'exit 1')
-        self.run_script('wdmenu-notes')
+        self.run_script('notesmenu')
         self.assertFalse(self.log.exists())
 
     def test_session_docs_name_foot_for_helpers(self):
         docs = (ROOT / 'session/README.md').read_text()
         self.assertIn('`foot` by default', docs)
 
-    def test_directory_terminal_defaults_to_foot_in_selected_directory(self):
-        self.env.pop('TERMINAL', None)
-        directory = self.home / 'my dir'
-        directory.mkdir()
-        self.tool('dmenu-dir', 'printf "%s\\n" "$HOME/my dir"')
-        self.tool('foot', 'pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
-        self.tool('kitty', 'exit 42')
-        result = self.run_script('dmenu-term')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.log.read_text().splitlines(), [str(directory), ''])
-
-    def test_yazi_launchers_use_wrapper_and_preserve_paths(self):
-        self.env.pop('TERMINAL', None)
-        directory = self.home / 'my dir'
-        directory.mkdir()
-        self.tool('dmenu-dir', 'printf "%s\\n" "$HOME/my dir"')
-        self.tool('fd', 'printf "my dir\\n"')
-        self.tool('wmenu', 'printf "my dir\\n"')
-        self.tool('kitty', 'exit 42')
-        self.tool('foot', 'pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
-        result = self.run_script('dmenu-yazi')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.log.read_text().splitlines(), [str(directory), '-e', 'yazi'])
-        result = self.run_script('dmenu-yazy')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.log.read_text().splitlines(), [str(self.home), 'yazi', str(directory)])
-
-    def test_terminal_override_is_one_executable_and_keeps_yazi_arguments(self):
-        directory = self.home / 'my dir'
-        directory.mkdir()
-        self.env['TERMINAL'] = str(self.tools / 'my terminal')
-        self.tool('my terminal', 'pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
-        self.tool('dmenu-dir', 'printf "%s\\n" "$HOME/my dir"')
-        for script, args in [('dmenu-term', ['']), ('dmenu-yazi', ['-e', 'yazi'])]:
-            with self.subTest(script=script):
-                result = self.run_script(script)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(self.log.read_text().splitlines(), [str(directory), *args])
-
-    def test_terminal_helpers_preserve_shell_environment_and_cancel(self):
-        self.env.pop('TERMINAL', None)
-        self.env['SHELL'] = '/usr/bin/fish'
-        self.tool('foot', 'printf "%s\\n" "$SHELL" > "$LOG"')
-        self.tool('dmenu-dir', 'printf "%s\\n" "$HOME"')
-        for script in ('dmenu-term', 'dmenu-yazi'):
-            with self.subTest(script=script):
-                result = self.run_script(script)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(self.log.read_text(), '/usr/bin/fish\n')
-                self.log.unlink()
-        self.tool('dmenu-dir', 'exit 1')
-        self.tool('wmenu', 'exit 1')
-        for script in ('dmenu-term', 'dmenu-yazi', 'dmenu-yazy'):
-            with self.subTest(script=script):
-                self.run_script(script)
-                self.assertFalse(self.log.exists())
-
     def test_new_note_uses_wrapper_and_preserves_name(self):
         notes = self.home / 'documents/notes'
         notes.mkdir(parents=True)
         self.tool('wmenu', 'case "$*" in *"Enter a name"*) printf "new note\\n";; *) printf "New\\n";; esac')
         self.tool('setsid', 'printf "%s\\n" "$@" > "$LOG"')
-        result = self.run_script('wdmenu-notes')
+        result = self.run_script('notesmenu')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text().splitlines(), ['-f', 'foot', '-e', 'micro', str(notes / 'new note.md')])
 
     def test_power_menu_requires_confirmation(self):
         self.tool('wmenu', 'if [ "$*" = "-i -l 3 -p Power Menu" ]; then printf " shutdown\\n"; else printf "no\\n"; fi')
-        self.tool('sudo', 'echo called > "$LOG"')
-        self.run_script('wdmenu-sys')
+        self.tool('dbus-send', 'echo called > "$LOG"')
+        self.run_script('powermenu')
         self.assertFalse(self.log.exists())
 
     def test_clipp_uses_wayland_socket_and_forwards_arguments(self):
@@ -197,33 +116,12 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text(), '--type text/plain\n')
 
-    def test_native_directory_and_cheatsheet_menus(self):
-        self.env['PATH'] = str(BIN) + ':' + self.env['PATH']
-        (self.home / 'my dir').mkdir()
-        self.tool('fd', 'printf "my dir\\n"')
-        self.tool('wmenu', 'printf "my dir\\n"')
-        result = self.run_script('dmenu-dir')
-        self.assertEqual(result.stdout.decode().strip(), str(self.home / 'my dir'))
-        self.tool('wmenu', 'printf "reference.pdf\\n"')
-        self.tool('zathura', 'printf "%s\\n" "$1" > "$LOG"')
-        self.assertEqual(self.run_script('wdmenu-cheatsheets').returncode, 0)
-        self.assertEqual(self.log.read_text().strip(), str(self.home / '.config/cheatsheets/reference.pdf'))
-
-    def test_opt_in_centered_fuzzy_picker_receives_music_options(self):
-        self.env['DWL_MENU_BACKEND'] = 'fuzzel'
-        self.tool('fuzzel', 'printf "%s\\n" "$@" > "$LOG"; cat >/dev/null; printf "/music/example.flac\\n"')
-        self.tool('cmus-remote', 'exit 0')
-        result = self.run_script('wdmenu-music')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(self.log.exists(), 'fuzzel was not invoked')
-        self.assertEqual(self.log.read_text().splitlines(), ['--dmenu', '--anchor=center', '--match-mode=fzf', '--cache=/dev/null', '-i', '-l', '20', '-p', '🎵 Aggiungi brano >'])
-
     def test_run_launcher_opt_in_uses_fuzzel_and_executes_selection(self):
         self.env['DWL_MENU_BACKEND'] = 'fuzzel'
         self.tool('dmenu_path', 'printf "example\\n"')
         self.tool('fuzzel', 'printf "%s\\n" "$@" > "$LOG"; cat >/dev/null; printf "example\\n"')
         self.tool('setsid', 'printf "%s\\n" "$*" > "$LOG.exec"')
-        result = self.run_script('wdmenu-run', '-l', '4')
+        result = self.run_script('my-menu-run', '-l', '4')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(self.log.exists(), 'fuzzel was not invoked')
         self.assertEqual(self.log.read_text().splitlines(), ['--dmenu', '--anchor=center', '--match-mode=fzf', '--cache=/dev/null', '-i', '-l', '4'])
@@ -232,15 +130,9 @@ class SessionTests(unittest.TestCase):
     def test_default_run_launcher_uses_wmenu_run(self):
         self.env.pop('DWL_MENU_BACKEND', None)
         self.tool('wmenu-run', 'printf "%s\\n" "$@" > "$LOG"')
-        result = self.run_script('wdmenu-run', '-l', '4')
+        result = self.run_script('my-menu-run', '-l', '4')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.log.read_text().splitlines(), ['-l', '4'])
-
-    def test_native_music_menu(self):
-        self.tool('wmenu', 'printf "/music/example.flac\\n"')
-        self.tool('cmus-remote', 'printf "%s\\n" "$*" > "$LOG"')
-        self.assertEqual(self.run_script('wdmenu-music').returncode, 0)
-        self.assertEqual(self.log.read_text().strip(), '-q /music/example.flac')
+        self.assertEqual(self.log.read_text().splitlines(), ['-i', '-l', '4'])
 
     def test_cancelled_area_preserves_clipboard(self):
         self.tool('slurp', 'exit 1')

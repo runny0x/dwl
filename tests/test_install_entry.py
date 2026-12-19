@@ -17,13 +17,17 @@ class InstallEntryTests(unittest.TestCase):
             prefix = stage / 'opt/dwl'
             files = {'bin/dwl': ROOT / 'dwl',
                      'bin/startdwl': ROOT / 'startdwl',
-                     'bin/dwl-screenshot': ROOT / 'session/bin/dwl-screenshot',
                      'share/dwl/autostart': ROOT / 'session/bin/dwl-session-start',
                      'share/dwl/wall.png': ROOT / 'session/wall.png',
                      'share/dwl/xdg/foot/foot.ini': ROOT / 'config/foot.ini',
                      'share/fish/vendor_conf.d/dwl-foot.fish': ROOT / 'session/templates/foot-osc133.fish',
                      'share/man/man1/dwl.1': ROOT / 'dwl.1',
                      'share/wayland-sessions/dwl.desktop': ROOT / 'dwl.desktop'}
+            for name in ('bemoji', 'dwl-screenshot', 'my-menu-run', 'notesmenu',
+                         'otpmenu', 'passmenu', 'powermenu'):
+                files['bin/' + name] = ROOT / 'session/bin' / name
+            self.assertEqual({str(f.relative_to(prefix)) for f in prefix.rglob('*') if f.is_file()},
+                             set(files))
             for name, source in files.items():
                 self.assertEqual((prefix / name).read_bytes(), source.read_bytes(), name)
             self.assertEqual(stat.S_IMODE((prefix / 'share/dwl/autostart').stat().st_mode), 0o755)

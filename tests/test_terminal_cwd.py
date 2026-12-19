@@ -23,7 +23,7 @@ class TerminalCwdTests(unittest.TestCase):
             match = re.search(r'XKB_KEY_' + key + r',\s+spawn,\s+SHCMD\(("(?:\\.|[^"\\])*")\)', config)
             self.assertIsNotNone(match)
             commands[key] = ['/bin/sh', '-c', ast.literal_eval(match.group(1))]
-        expected = {'termcmd': [], 'scratchcmd': ['--app-id=spterm'], 'w': ['nmtui'], 'r': ['htop']}
+        expected = {'termcmd': [], 'scratchcmd': ['--app-id=spterm', '--window-size-pixels=1600x850'], 'w': ['nmtui'], 'r': ['htop']}
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
             home = base / 'home with spaces'
@@ -41,29 +41,6 @@ class TerminalCwdTests(unittest.TestCase):
                     result = subprocess.run(command, cwd=other, env=env, capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(log.read_text().splitlines(), [str(home), *expected[name]])
-
-    def test_directory_helpers_keep_selected_directory_through_wrapper(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            home = base / 'home'
-            selected = base / 'selected directory'
-            tools = base / 'tools'
-            for path in (home, selected, tools):
-                path.mkdir()
-            picker = tools / 'dmenu-dir'
-            picker.write_text('#!/bin/sh\nprintf "%s\\n" "$SELECTED"\n')
-            picker.chmod(0o755)
-            foot = tools / 'foot'
-            foot.write_text('#!/bin/sh\npwd\nfor arg do printf "%s\\n" "$arg"; done\n')
-            foot.chmod(0o755)
-            env = dict(os.environ, HOME=str(home), SELECTED=str(selected), PATH=f'{BIN}:{tools}:/usr/bin:/bin')
-            env.pop('TERMINAL', None)
-            # Use a picker-only PATH directory before the managed bin.
-            env['PATH'] = f'{tools}:{BIN}:/usr/bin:/bin'
-            for script, args in [('dmenu-term', []), ('dmenu-yazi', ['-e', 'yazi'])]:
-                with self.subTest(script=script):
-                    result = subprocess.run([str(BIN / script)], cwd=base, env=env, capture_output=True, text=True, check=True)
-                    self.assertEqual(result.stdout.splitlines(), [str(selected), *args])
 
     def test_direct_foot_preserves_inherited_directory(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -17,7 +17,15 @@ DWLCFLAGS = `$(PKG_CONFIG) --cflags $(PKGS)` $(WLR_INCS) $(DWLCPPFLAGS) $(DWLDEV
 LDLIBS    = `$(PKG_CONFIG) --libs $(PKGS)` $(WLR_LIBS) -lm $(LIBS)
 
 all: dwl
-dwl: dwl.c client.h config.h config/machine.h config/machine-desktop.h config/machine-laptop.h tag-shift.h ime.h util.h wm-layout.h drwl.h bar_logic.h swallow.h config.mk cursor-shape-v1-protocol.h \
+
+check-deps:
+	$(PKG_CONFIG) --print-errors --exists $(PKGS) wlroots-0.20 wayland-scanner wayland-protocols
+
+# Keep the selected profile across rebuilds and make clean.
+.dwl-profile.h:
+	printf '%s\n' '/* Desktop */' > $@
+
+dwl: .dwl-profile.h dwl.c client.h config.h config/machine.h config/machine-desktop.h config/machine-laptop.h tag-shift.h ime.h util.h wm-layout.h drwl.h bar_logic.h swallow.h config.mk cursor-shape-v1-protocol.h \
 	ext-image-copy-capture-v1-protocol.h \
 	pointer-constraints-unstable-v1-protocol.h wlr-layer-shell-unstable-v1-protocol.h \
 	wlr-output-power-management-unstable-v1-protocol.h xdg-shell-protocol.h
@@ -113,10 +121,13 @@ dist: clean
 	cp tests/renderer-lost.c tests/tile.c tests/tag-shift.c tests/bar_logic.c tests/drwl.c tests/ancestry.c tests/swallow.c tests/stack.c tests/monitor.c tests/headless.py tests/stress.py tests/scratch-geometry.py tests/scratch-instrument.c tests/pinentry-headless.py tests/pinentry-instrument.c tests/test_*.py dwl-$(VERSION)/tests/
 	cp -R config session docs dwl-$(VERSION)/
 	cp -R LICENSE* Makefile CHANGELOG.md README.md client.h config.h \
-		config.mk protocols dwl.1 dwl.c startdwl ime.h util.h wm-layout.h tag-shift.h drwl.h bar_logic.h swallow.h SWALLOW.md dwl.desktop \
+		config.mk protocols dwl.1 dwl.c startdwl install.sh ime.h util.h wm-layout.h tag-shift.h drwl.h bar_logic.h swallow.h SWALLOW.md dwl.desktop \
 		dwl-$(VERSION)
 	tar -caf dwl-$(VERSION).tar.gz dwl-$(VERSION)
 	rm -rf dwl-$(VERSION)
+
+# Install only shipped commands, never local files or editor backups.
+HELPERS = bemoji dwl-screenshot my-menu-run notesmenu otpmenu passmenu powermenu
 
 install: dwl
 	mkdir -p "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(MANDIR)/man1" \
@@ -127,14 +138,14 @@ install: dwl
 	install -m 644 session/wall.png "$(DESTDIR)$(PREFIX)/share/dwl/"
 	install -m 644 config/foot.ini "$(DESTDIR)$(PREFIX)/share/dwl/xdg/foot/foot.ini"
 	install -m 644 session/templates/foot-osc133.fish "$(DESTDIR)$(PREFIX)/share/fish/vendor_conf.d/dwl-foot.fish"
-	@for f in session/bin/*; do case $$f in */dwl-session|*/dwl-session-start|*/dwl-foot|*/dwl-foot-fish) ;; *) install -m 755 "$$f" "$(DESTDIR)$(PREFIX)/bin/" ;; esac; done
+	@set -e; for f in $(HELPERS); do install -m 755 "session/bin/$$f" "$(DESTDIR)$(PREFIX)/bin/"; done
 	install -m 644 dwl.1 "$(DESTDIR)$(MANDIR)/man1/dwl.1"
 	install -m 644 dwl.desktop "$(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop"
 uninstall:
-	@for f in session/bin/*; do case $$f in */dwl-session|*/dwl-session-start|*/dwl-foot|*/dwl-foot-fish) ;; *) rm -f "$(DESTDIR)$(PREFIX)/bin/$${f##*/}" ;; esac; done
+	@set -e; for f in $(HELPERS); do rm -f "$(DESTDIR)$(PREFIX)/bin/$$f"; done
 	rm -f "$(DESTDIR)$(PREFIX)/bin/dwl" "$(DESTDIR)$(PREFIX)/bin/startdwl" \
 		"$(DESTDIR)$(PREFIX)/share/dwl/autostart" "$(DESTDIR)$(PREFIX)/share/dwl/xdg/foot/foot.ini" \
 		"$(DESTDIR)$(PREFIX)/share/fish/vendor_conf.d/dwl-foot.fish" "$(DESTDIR)$(PREFIX)/share/dwl/wall.png" \
 		"$(DESTDIR)$(MANDIR)/man1/dwl.1" "$(DESTDIR)$(DATADIR)/wayland-sessions/dwl.desktop"
 
-.PHONY: all clean test dist install uninstall
+.PHONY: all check-deps clean test dist install uninstall

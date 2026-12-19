@@ -21,14 +21,14 @@ class StartDwlTests(unittest.TestCase):
             shadow = tools / 'dwl'
             shadow.write_text('#!/bin/sh\necho shadowed >&2; exit 42\n')
             shadow.chmod(0o755)
-            helper = prefix / 'bin/dmenu-term'
+            helper = prefix / 'bin/my-menu-run'
             helper.write_text('#!/bin/sh\nprintf helper >> "$LOG"\n')
             helper.chmod(0o755)
-            shadow_helper = tools / 'dmenu-term'
+            shadow_helper = tools / 'my-menu-run'
             shadow_helper.write_text('#!/bin/sh\nprintf shadow >> "$LOG"\n')
             shadow_helper.chmod(0o755)
             bus = tools / 'dbus-update-activation-environment'
-            bus.write_text('#!/bin/sh\nprintf fallback > "$LOG"\nprintf "%s\\n%s\\n" "$XDG_CONFIG_DIRS" "$XDG_DATA_DIRS" > "$LOG.vars"\ndmenu-term\n')
+            bus.write_text('#!/bin/sh\nprintf fallback > "$LOG"\nprintf "%s\\n%s\\n" "$XDG_CONFIG_DIRS" "$XDG_DATA_DIRS" > "$LOG.vars"\nmy-menu-run\n')
             bus.chmod(0o755)
             env = dict(os.environ, HOME=tmp, PATH=str(tools) + ':' + str(prefix/'bin') + ':/usr/bin:/bin', XDG_CONFIG_HOME=str(base/'absent config'), XDG_RUNTIME_DIR=tmp, DBUS_SESSION_BUS_ADDRESS='fake', LOG=str(base/'log'))
             for k in ('DISPLAY', 'WAYLAND_DISPLAY', 'WAYLAND_SOCKET'):
@@ -75,24 +75,6 @@ class StartDwlTests(unittest.TestCase):
             p = subprocess.run([str(ROOT/'startdwl')], env=env, capture_output=True)
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertEqual((base/'log').read_text(), 'hook:wayland-test\n')
-
-    def test_terminal_helpers_use_direct_foot_in_selected_directory(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            selected = base / 'selected directory'
-            selected.mkdir()
-            picker = base / 'dmenu-dir'
-            picker.write_text('#!/bin/sh\nprintf "%s\\n" "$SELECTED"\n')
-            picker.chmod(0o755)
-            foot = base / 'foot'
-            foot.write_text('#!/bin/sh\npwd\nfor arg do printf "%s\\n" "$arg"; done\n')
-            foot.chmod(0o755)
-            env = dict(os.environ, HOME=tmp, SELECTED=str(selected), PATH=tmp + ':/usr/bin:/bin')
-            env.pop('TERMINAL', None)
-            for name, args in [('dmenu-term', []), ('dmenu-yazi', ['-e', 'yazi'])]:
-                p = subprocess.run([str(ROOT/'session/bin'/name)], env=env, capture_output=True, text=True)
-                self.assertEqual(p.returncode, 0, p.stderr)
-                self.assertEqual(p.stdout.splitlines(), [str(selected), *args])
 
     def test_foot_config_uses_direct_fish(self):
         config = (ROOT / 'config/foot.ini').read_text()

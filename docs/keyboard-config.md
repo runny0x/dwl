@@ -1,6 +1,6 @@
 # Keyboard and machine configuration
 
-`config.h` is tracked and contains shared bindings. Edit it directly, then rebuild, install and restart. Select the desktop template (default) or build with `make CPPFLAGS=-DDWL_LAPTOP`. Make does not track changes to command-line flags, so run `make clean` before changing profile. Templates in `config/` define browser, private flag, power menu and brightness bindings. Edit them for the target; commands resolve via PATH.
+`config.h` is tracked and contains shared bindings. Edit it directly, then rebuild, install and restart. Run `./install.sh` to choose a profile. Desktop maps XF86AudioPrev/Stop to `bright up/down`. Laptop maps the brightness keys to `brightnessctl` in 3% steps. Both use Firefox, `my-menu-run`, `notesmenu` and `powermenu`.
 
 Print copies a full capture, Shift+Print copies a selected area, and Ctrl+Print saves clipboard PNG via `dwl-screenshot`; install its grim, slurp and wl-clipboard dependencies. Audio uses wpctl; media keys use mpc. External menu, terminal, browser and brightness commands are separate dependencies.
 
