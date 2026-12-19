@@ -29,7 +29,7 @@ Classifications: **Native equivalent** denotes functionality supplied by dwl/wlr
 | D-Bus, non-systemd, GPG, portal/screen sharing | **Partial:** launcher can use existing bus or `dbus-run-session`; hook imports environment and updates GPG TTY. Requires real seat backend, valid runtime directory and compatible portal; DISPLAY may be late. Screen sharing and non-systemd target are untested. |
 | Pinentry integration | **Implemented; requires native validation:** exact GTK pinentry app IDs `pinentry-gtk` and `Pinentry-gtk` float, center and are excluded from swallowing; real pinentry was tested on isolated headless Wayland and XWayland. Other pinentry implementations may use different IDs. |
 | Terminal startup directory | **Implemented, pending interactive validation:** compositor terminal, scratchpad, nmtui and htop bindings launch foot with `-D "$HOME"`. Subprocess tests cover these paths; interactive validation remains necessary. |
-| Home and fish reconstruction | **Partially supported:** make install does not restore personal home configuration, credentials or autologin. Back up private fish configuration separately and encrypted; review before restore. See [Intel reconstruction](intel-reconstruction.md). |
+| Home and fish reconstruction | **Partially supported:** make install does not restore personal home configuration, credentials or autologin. Back up private fish configuration separately and encrypted; review before restore. See [restoring a checkout](install.md#restoring-a-checkout). |
 | Logout, X11 fallback and power | **Partial:** manual launcher does not overwrite X11; optional login templates should not be installed without review. Power menu ports contain real actions; test only cancellation. |
 
 ## Evidence and test boundary

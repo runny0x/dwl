@@ -12,7 +12,6 @@ For a build without installation, run `./install.sh --build-only`. To edit share
 
 - [Feature matrix](docs/feature-parity.md), [native acceptance checklist](docs/native-test-checklist.md), [hardware notes](docs/native-test-hardware.md)
 - [Session and user overrides](session/README.md), [foot](docs/foot.md), [keyboard configuration](docs/keyboard-config.md)
-- [Intel reconstruction and private backup](docs/intel-reconstruction.md)
 - [dwm source audit](docs/dwm-source-audit.md), [X11 session audit](docs/x11-session-audit.md), [swallowing](SWALLOW.md), [sanitizer stress](docs/sanitizer-stress.md)
 - [Manual](dwl.1); upstream base `98bea2c27f99c549023fb394bfd983a439d8ccb9`. See Git history for local changes.
 

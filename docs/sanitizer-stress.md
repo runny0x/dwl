@@ -10,4 +10,4 @@ This builds a separate instrumented binary and starts it using a private headles
 
 ## Recorded run
 
-See `sanitizer-stress-output.txt` for the exact combined output of the equivalent run on 2026-12-11, which used private tllist metadata at the time. Exit status was 0. ASan, UBSan and LeakSanitizer reported no errors or leaks for this run; no leak suppression was used. This is not proof of no leaks in other configurations: wlroots and other system libraries were not rebuilt with sanitizer instrumentation, Xwayland and GPU backends were not exercised, and reachable allocations may not be reported as leaks. The repeated foot xdg-toplevel-icon messages are client protocol warnings, not leak reports. The compiler's `util.h` null-format warning is a separate compile warning, not a sanitizer finding.
+On 2026-12-11 the 100-client run exited successfully. ASan, UBSan and LeakSanitizer reported no errors or leaks. The run excluded Xwayland and GPU backends. System libraries were uninstrumented. The original log is available in Git history under `docs/sanitizer-stress-output.txt`.

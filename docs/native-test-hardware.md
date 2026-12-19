@@ -1,6 +1,6 @@
 # Native DRM test: current desktop
 
-This is an inventory of the current test machine, not a claim that a native DWL session works. The future target is Intel UHD Graphics 770 on an i5-12600K, not AMD. Keep hardware-specific driver options out of shared compositor configuration.
+These notes describe the former NVIDIA test machine. The desktop has since moved to Intel UHD 770. Keep hardware-specific driver options out of shared compositor configuration.
 
 ## Observed locally
 
@@ -14,7 +14,7 @@ This is an inventory of the current test machine, not a claim that a native DWL 
 
 ## Session boundary
 
-Save work before manually starting a native session from an appropriate local seat login. A prior NVIDIA native session was reported; that is not proof of full parity, safe renderer-loss cleanup, or behavior on future Intel hardware. Do not start a graphical session automatically as a test. Keep your existing desktop and avoid changing drivers or kernel configuration as part of this procedure.
+Save work before manually starting a native session from an appropriate local seat login. A prior NVIDIA native session was reported; that is not proof of full parity, safe renderer-loss cleanup, or behavior on Intel hardware. Do not start a graphical session automatically as a test. Keep your existing desktop and avoid changing drivers or kernel configuration as part of this procedure.
 
 ## Diagnostics, read-only unless marked
 
@@ -30,6 +30,6 @@ eglinfo -B
 sudo cat /sys/module/nvidia_drm/parameters/modeset /sys/module/nvidia_drm/parameters/fbdev
 ```
 
-A required KMS setting reported as disabled needs a separately approved system change and reboot plan; do not reload modules while the active desktop uses them. Do not assume the previous nested X11 failure predicts native DRM behavior. Do not globally set `WLR_RENDERER`, `WLR_DRM_DEVICES`, `GBM_BACKEND`, `LIBSEAT_BACKEND` or `__GLX_VENDOR_LIBRARY_NAME` unless a specific captured failure warrants a temporary, documented test. For a future Intel/Mesa system, verify i915/DRM and Mesa on that machine independently and start without NVIDIA overrides.
+A required KMS setting reported as disabled needs a separately approved system change and reboot plan; do not reload modules while the active desktop uses them. Do not assume the previous nested X11 failure predicts native DRM behavior. Do not globally set `WLR_RENDERER`, `WLR_DRM_DEVICES`, `GBM_BACKEND`, `LIBSEAT_BACKEND` or `__GLX_VENDOR_LIBRARY_NAME` unless a specific captured failure warrants a temporary, documented test. For an Intel/Mesa system, verify i915/DRM and Mesa on that machine independently and start without NVIDIA overrides.
 
 References: [NVIDIA GBM requirements](https://us.download.nvidia.com/XFree86/Linux-x86_64/580.95.05/README/gbm.html), [Arch NVIDIA KMS notes](https://wiki.archlinux.org/title/NVIDIA#DRM_kernel_mode_setting), [DWL upstream](https://codeberg.org/dwl/dwl).

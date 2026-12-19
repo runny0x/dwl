@@ -53,6 +53,10 @@ An older trial may have its own `dwl`, launcher and helper scripts under a priva
 
 From a local seat login, after saving work and checking the runtime directory, run `startdwl` manually. It refuses an inherited graphical display, reuses an existing D-Bus address or runs `dbus-run-session`, and discards dwl status stdout while leaving stderr visible. It does not force a DRM backend or record a session log. Default Super+Shift+q exits. It does not sandbox daemons or guarantee recovery after GPU failure. Do not enable automatic login or start a session as part of testing.
 
+## Restoring a checkout
+
+Clone the repository and select the profile again with `./install.sh`. Git tracks `config.h` and both machine templates. The selection, user autostart, personal foot and fish settings, and external helpers such as `bright` and `tmux-menu` need separate setup. Keep private data and credentials in a separate backup.
+
 ## Tests and acceptance
 
 `make test` includes C and Python regression tests, including a real pixman renderer-loss signal test; an intentional child assertion in that test is expected. `make scratch-geometry-test`, `make pinentry-headless-test`, and `make sanitizer-stress` are separate optional headless tests with additional dependencies; see their sources and [sanitizer notes](sanitizer-stress.md). Tests may start isolated headless compositors/clients but do not start a native session. The renderer test does not simulate a real GPU failure. Historical test results do not prove this checkout passes: run the tests and report actual output.
