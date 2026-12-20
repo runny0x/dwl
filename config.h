@@ -169,7 +169,7 @@ static const Key keys[] = {
 	{ 0, XKB_KEY_XF86AudioMute,        spawn, SHCMD("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle") },
 	{ 0, XKB_KEY_XF86AudioRaiseVolume, spawn, SHCMD("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0%- && wpctl set-volume @DEFAULT_AUDIO_SINK@ 3%+") },
 	{ 0, XKB_KEY_XF86AudioLowerVolume, spawn, SHCMD("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0%+ && wpctl set-volume @DEFAULT_AUDIO_SINK@ 3%-") },
-	{ MODKEY,                    XKB_KEY_e,           spawn,            SHCMD("emoji-picker") },
+	{ MODKEY, 					 XKB_KEY_e, 		spawn, 				SHCMD("exec foot -D \"$HOME\" emoji-picker") },
 	{ MODKEY,                    XKB_KEY_n,           spawn,            SHCMD("notesmenu") },
 	{ MODKEY,                    XKB_KEY_Return,      spawn,            {.v = termcmd} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Return,      togglescratch,    {.v = scratchcmd} },
