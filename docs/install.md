@@ -9,7 +9,7 @@ Run `./install.sh` as a regular user with GNU make. Select desktop (1) or laptop
 
 The selection lives in `.dwl-profile.h` in this checkout, survives `make clean` and stays out of Git and source archives. Plain `make` defaults to desktop on a fresh checkout. Run the installer again to switch. The brightness commands are external. Desktop uses `bright`, laptop uses `brightnessctl`. A missing command only triggers a warning.
 
-A build and headless tests do not establish native GPU, seat, input, clipboard, portal or multi-monitor behavior. See the [feature matrix](feature-parity.md), [native checklist](native-test-checklist.md) and [renderer-loss limitation](renderer-loss.md).
+A build and headless tests do not establish native GPU, seat, input, clipboard, portal or multi-monitor behavior. See the [native checklist](native-test-checklist.md) and [renderer-loss limitation](renderer-loss.md).
 
 ## Dependencies
 
@@ -29,7 +29,7 @@ pkg-config --cflags --libs wlroots-0.20 fcft xcb xcb-icccm
 
 A usable seat provider (logind or seatd/libseat), private owned `XDG_RUNTIME_DIR`, compatible GPU driver, fonts and a D-Bus session are also needed. Other bindings and scripts call optional programs including `wpctl`, `mpc`, `pass`, `pass-otp`, `bemoji`, `tmux-menu`, `micro` and a browser; install only the integrations you use. `xdg-desktop-portal`, a suitable backend, PipeWire and configuration are optional for screen sharing; installation alone does not demonstrate it works. Artix/Gentoo users should check their own repository versions, seat service and init integration; no tested recipe is claimed.
 
-Use the graphics drivers and seat configuration appropriate to your machine. The profile only changes brightness bindings. See [hardware notes](native-test-hardware.md).
+Use the graphics drivers and seat configuration appropriate to your machine. The profile only changes brightness bindings.
 
 ## Manual build and install
 
@@ -42,10 +42,6 @@ sudo make install
 ```
 
 `config.h` is tracked, not generated from `config.def.h`. Rebuild after edits; restart dwl to apply them. Changes to compiler flags are not tracked by make, so run `make clean && make` when changing them. The default prefix is `/usr/local`; `make PREFIX=/chosen/prefix` and `sudo make PREFIX=/chosen/prefix install` must use the same prefix. `DESTDIR` is for packaging/staging, not a runtime prefix. Installation can overwrite files in that prefix, including the desktop entry and helpers; inspect the Makefile and existing destinations first. `make uninstall` removes those paths without tracking ownership or modifications: use the same prefix, and do not run it blindly on a shared installation.
-
-## Replace an older private bundle
-
-An older trial may have its own `dwl`, launcher and helper scripts under a private prefix (for example `~/dwl-test/bin`), plus user autostart and shell PATH entries. The new make install does not remove any of these. Exit the old session; inspect `command -v dwl startdwl` and your shell/login PATH and autostart files. Back up or remove only the old bundle and references you recognize, including any old desktop entry, after preserving personal modifications. Avoid deleting user configs or unrelated executables. If an old manifest-based installer exists in the old checkout, its own uninstall may assist, but inspect preserved files yourself. Start the new installed `startdwl` by absolute path initially and confirm which binary and helpers your PATH resolves. The launcher prepends its own installed bin directory during the session.
 
 ## User config and manual launch
 

@@ -10,9 +10,10 @@ Choose **1** for desktop (`bright`), **2** for laptop (`brightnessctl`) or **q**
 
 For a build without installation, run `./install.sh --build-only`. To edit shared bindings, change `config.h`. The [machine headers](config/) define brightness shortcuts. The standard `make`, `make test` and `sudo make install` workflow remains available.
 
-- [Feature matrix](docs/feature-parity.md), [native acceptance checklist](docs/native-test-checklist.md), [hardware notes](docs/native-test-hardware.md)
-- [Session and user overrides](session/README.md), [foot](docs/foot.md), [keyboard configuration](docs/keyboard-config.md)
-- [dwm source audit](docs/dwm-source-audit.md), [X11 session audit](docs/x11-session-audit.md), [swallowing](SWALLOW.md), [sanitizer stress](docs/sanitizer-stress.md)
-- [Manual](dwl.1); upstream base `98bea2c27f99c549023fb394bfd983a439d8ccb9`. See Git history for local changes.
+## Configuration and testing
+
+- [Keyboard and machine profiles](docs/keyboard-config.md), [session overrides](session/README.md), [foot](docs/foot.md)
+- [Manual](dwl.1), [terminal swallowing](SWALLOW.md), [renderer loss](docs/renderer-loss.md)
+- [Session checks](docs/native-test-checklist.md), [sanitizer stress test](docs/sanitizer-stress.md)
 
 Based on [dwl](https://codeberg.org/dwl/dwl), [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots), and [dwm](https://dwm.suckless.org/). License files are in the repository.

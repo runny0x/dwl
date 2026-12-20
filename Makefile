@@ -120,7 +120,7 @@ dist: clean
 	mkdir -p dwl-$(VERSION)/tests
 	cp tests/renderer-lost.c tests/tile.c tests/tag-shift.c tests/bar_logic.c tests/drwl.c tests/ancestry.c tests/swallow.c tests/stack.c tests/monitor.c tests/headless.py tests/stress.py tests/scratch-geometry.py tests/scratch-instrument.c tests/pinentry-headless.py tests/pinentry-instrument.c tests/test_*.py dwl-$(VERSION)/tests/
 	cp -R config session docs dwl-$(VERSION)/
-	cp -R LICENSE* Makefile CHANGELOG.md README.md client.h config.h \
+	cp -R LICENSE* Makefile README.md client.h config.h \
 		config.mk protocols dwl.1 dwl.c startdwl install.sh ime.h util.h wm-layout.h tag-shift.h drwl.h bar_logic.h swallow.h SWALLOW.md dwl.desktop \
 		dwl-$(VERSION)
 	tar -caf dwl-$(VERSION).tar.gz dwl-$(VERSION)
